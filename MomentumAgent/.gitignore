@@ -1,0 +1,12 @@
+node_modules/
+bin/
+__pycache__/
+test/.tmp/
+test/smoke-state/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+owner.lock
+openai-oauth.json
+auth.json
+*.tmp

@@ -16,7 +16,6 @@ final class DashboardLayoutModel: ObservableObject {
     var order: [DashboardWidgetKind] {
         placements.sorted(by: DashboardPlacementEngine.readingOrder).map(\.kind)
     }
-    var occupiedRows: Int { placements.map(\.maximumRow).max() ?? 1 }
 
     private let defaults: UserDefaults
     private let key: String
@@ -45,7 +44,11 @@ final class DashboardLayoutModel: ObservableObject {
     }
 
     func move(_ kind: DashboardWidgetKind, toColumn column: Int, row: Int) {
-        update(kind) { placement in
+        commit(placementsAfterMoving(kind, toColumn: column, row: row))
+    }
+
+    func placementsAfterMoving(_ kind: DashboardWidgetKind, toColumn column: Int, row: Int) -> [DashboardWidgetPlacement] {
+        placementsAfterUpdating(kind) { placement in
             placement.column = column
             placement.row = row
         }
@@ -62,10 +65,10 @@ final class DashboardLayoutModel: ObservableObject {
     }
 
     func resize(_ kind: DashboardWidgetKind, width: Int, height: Int) {
-        update(kind) { placement in
+        commit(placementsAfterUpdating(kind) { placement in
             placement.width = width
             placement.height = height
-        }
+        })
     }
 
     func apply(_ choice: DashboardWidgetSizeChoice, to kind: DashboardWidgetKind) {
@@ -87,17 +90,23 @@ final class DashboardLayoutModel: ObservableObject {
         persist()
     }
 
-    private func update(_ kind: DashboardWidgetKind, mutation: (inout DashboardWidgetPlacement) -> Void) {
-        guard let index = placements.firstIndex(where: { $0.kind == kind }) else { return }
+    private func placementsAfterUpdating(
+        _ kind: DashboardWidgetKind,
+        mutation: (inout DashboardWidgetPlacement) -> Void
+    ) -> [DashboardWidgetPlacement] {
+        guard let index = placements.firstIndex(where: { $0.kind == kind }) else { return placements }
         var placement = placements[index]
         mutation(&placement)
         placement = DashboardPlacementEngine.clamp(placement)
-        guard placement != placements[index] else { return }
+        guard placement != placements[index] else { return placements }
         var updated = placements
         updated[index] = placement
-        let resolved = DashboardPlacementEngine.resolve(updated, anchored: kind)
-        guard resolved != placements else { return }
-        placements = resolved
+        return DashboardPlacementEngine.resolve(updated, anchored: kind)
+    }
+
+    private func commit(_ updated: [DashboardWidgetPlacement]) {
+        guard updated != placements else { return }
+        placements = updated
         persist()
     }
 

@@ -245,6 +245,8 @@ enum VaultyAppInteractionSelfTest {
                 throw InteractionTestError.failed("end task action did not reset the clock")
             }
 
+            try MomentumSelfTest.run(in: directory)
+            try MomentumChatSelfTest.run(in: directory)
             try AppRefactorSelfTest.run(in: directory)
             try VideoResearchSelfTest.run(in: directory)
             try ProcessTaskSelfTest.run()

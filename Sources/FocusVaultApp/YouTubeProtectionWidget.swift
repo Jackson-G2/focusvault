@@ -63,26 +63,7 @@ struct YouTubeProtectionWidget: View {
 
                 Divider().overlay(Tideglass.line)
 
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Channel vault")
-                            .font(.system(size: 13, weight: .semibold, design: .rounded))
-                            .foregroundStyle(Tideglass.ink)
-                        Text("Keep trusted YouTube channels only")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(Tideglass.muted)
-                    }
-                    Spacer()
-                    Button {
-                        model.revealBrowserCompanion()
-                    } label: {
-                        Image(systemName: "arrow.up.right.square")
-                    }
-                    .buttonStyle(GlassButtonStyle(tint: Tideglass.muted))
-                    .help("Open channel-vault setup")
-                    .accessibilityLabel("Open channel-vault setup")
-                    .accessibilityIdentifier("open-channel-vault-setup")
-                }
+                ShortFormProtectionWidget()
             }
             .padding(20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

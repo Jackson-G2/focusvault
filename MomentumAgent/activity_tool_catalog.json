@@ -1,0 +1,11 @@
+{
+  "interface": "JSON stdin/stdout via activity_tools.py. Fixed reads; no shell or caller-supplied paths.",
+  "tools": [
+    {"name":"activity_now","description":"Read foreground app, input age, session state and browser domain, with coverage.","parameters":{"type":"object","properties":{},"additionalProperties":false}},
+    {"name":"browser_active_tab","description":"Read a running browser's tab domain without activating it. Background tabs don't establish attention. No URLs or history.","parameters":{"type":"object","properties":{"browser":{"type":"string","enum":["com.google.Chrome","com.apple.Safari","com.brave.Browser","com.microsoft.edgemac"],"default":"com.google.Chrome"}},"additionalProperties":false}},
+    {"name":"activity_window","description":"Read Vaulty's sampled timeline, coverage and gaps—not Screen Time or confirmed attention.","parameters":{"type":"object","properties":{"minutes":{"type":"integer","minimum":1,"maximum":1440,"default":30}},"additionalProperties":false}},
+    {"name":"vaulty_productivity","description":"Read daily tracked-app minutes; not total screen time or focus-clock state.","parameters":{"type":"object","properties":{"days":{"type":"integer","minimum":1,"maximum":30,"default":7}},"additionalProperties":false}},
+    {"name":"interruption_context","description":"Read interruption eligibility and hold reasons. Does not notify.","parameters":{"type":"object","properties":{},"additionalProperties":false}}
+  ],
+  "collector": "Explicit native observation only; never an agent write tool. No automatic blocking."
+}

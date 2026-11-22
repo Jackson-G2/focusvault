@@ -15,6 +15,11 @@ struct DashboardCanvasLayout: Layout {
     static let rowHeight: CGFloat = 170
     var isEditing = false
 
+    static func rows(fitting height: CGFloat) -> Int {
+        guard height.isFinite, height > 0 else { return 0 }
+        return Int(((height + spacing) / (rowHeight + spacing)).rounded(.up))
+    }
+
     func sizeThatFits(
         proposal: ProposedViewSize,
         subviews: Subviews,
@@ -83,29 +88,38 @@ struct DashboardWidgetCanvas<Content: View>: View {
     @ViewBuilder let content: (DashboardWidgetKind) -> Content
 
     @State private var drag: DashboardWidgetDragState?
+    @State private var toolsRows = 0
 
     var body: some View {
+        let placements = DashboardPlacementEngine.presenting(model.placements, toolsRows: toolsRows)
         ZStack(alignment: .topLeading) {
             if model.isEditing {
-                DashboardGridBackground(model: model, drag: drag)
-                    .allowsHitTesting(false)
+                DashboardGridBackground(
+                    occupiedRows: placements.map(\.maximumRow).max() ?? 1,
+                    target: dragDestination
+                )
+                .allowsHitTesting(false)
             }
 
             DashboardCanvasLayout(isEditing: model.isEditing) {
-                ForEach(model.order) { kind in
-                    let placement = model.placement(for: kind)
+                ForEach(placements) { placement in
                     DashboardDraggableWidget(
                         placement: placement,
+                        savedPlacement: model.placement(for: placement.kind),
                         isEditing: model.isEditing,
                         reduceMotion: reduceMotion,
                         drag: $drag,
                         layoutModel: model
                     ) {
-                        content(kind)
+                        content(placement.kind)
                     }
                     .dashboardPlacement(placement)
                 }
             }
+        }
+        .onPreferenceChange(LocalToolsHeightKey.self) { height in
+            let rows = DashboardCanvasLayout.rows(fitting: height)
+            if toolsRows != rows { toolsRows = rows }
         }
         .animation(
             reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86),
@@ -115,25 +129,31 @@ struct DashboardWidgetCanvas<Content: View>: View {
             if !editing { drag = nil }
         }
     }
+
+    private var dragDestination: DashboardWidgetPlacement? {
+        guard let drag else { return nil }
+        let proposed = model.placementsAfterMoving(drag.kind, toColumn: drag.target.column, row: drag.target.row)
+        return DashboardPlacementEngine.presenting(proposed, toolsRows: toolsRows).first { $0.kind == drag.kind }
+    }
 }
 
 private struct DashboardGridBackground: View {
-    @ObservedObject var model: DashboardLayoutModel
-    let drag: DashboardWidgetDragState?
+    let occupiedRows: Int
+    let target: DashboardWidgetPlacement?
 
     var body: some View {
         GeometryReader { proxy in
             let spacing = DashboardCanvasLayout.spacing
             let columnWidth = (proxy.size.width - spacing * CGFloat(DashboardLayoutModel.columnCount - 1))
                 / CGFloat(DashboardLayoutModel.columnCount)
-            let rows = max(8, min(DashboardLayoutModel.maximumRows, model.occupiedRows + 1))
+            let rows = max(8, occupiedRows + 1)
 
             ZStack(alignment: .topLeading) {
                 ForEach(0..<rows, id: \.self) { row in
                     ForEach(0..<DashboardLayoutModel.columnCount, id: \.self) { column in
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .strokeBorder(
-                                Tideglass.line.opacity(row < model.occupiedRows ? 0.48 : 0.25),
+                                Tideglass.line.opacity(row < occupiedRows ? 0.48 : 0.25),
                                 style: StrokeStyle(lineWidth: 1, dash: [5, 7])
                             )
                             .frame(width: columnWidth, height: DashboardCanvasLayout.rowHeight)
@@ -144,8 +164,8 @@ private struct DashboardGridBackground: View {
                     }
                 }
 
-                if let drag {
-                    let rect = DashboardCanvasLayout.rect(for: drag.target, columnWidth: columnWidth)
+                if let target {
+                    let rect = DashboardCanvasLayout.rect(for: target, columnWidth: columnWidth)
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(Tideglass.signal.opacity(0.16))
                         .overlay {
@@ -162,6 +182,7 @@ private struct DashboardGridBackground: View {
 
 struct DashboardDraggableWidget<Content: View>: View {
     let placement: DashboardWidgetPlacement
+    let savedPlacement: DashboardWidgetPlacement
     let isEditing: Bool
     let reduceMotion: Bool
     @Binding var drag: DashboardWidgetDragState?
@@ -239,17 +260,15 @@ struct DashboardDraggableWidget<Content: View>: View {
                 let spacing = DashboardCanvasLayout.spacing
                 let columnWidth = (size.width - CGFloat(max(0, placement.width - 1)) * spacing)
                     / CGFloat(max(1, placement.width))
-                let rowHeight = (size.height - CGFloat(max(0, placement.height - 1)) * spacing)
-                    / CGFloat(max(1, placement.height))
+                let columnDelta = Int((value.translation.width / (columnWidth + spacing)).rounded())
+                let rowDelta = Int((value.translation.height / (DashboardCanvasLayout.rowHeight + spacing)).rounded())
 
-                let originX = CGFloat(placement.column) * (columnWidth + spacing)
-                let originY = CGFloat(placement.row) * (rowHeight + spacing)
-                let column = Int(((originX + value.translation.width) / (columnWidth + spacing)).rounded())
-                let row = Int(((originY + value.translation.height) / (rowHeight + spacing)).rounded())
-
-                var target = placement
-                target.column = min(max(0, column), DashboardLayoutModel.columnCount - placement.width)
-                target.row = min(max(0, row), DashboardLayoutModel.maximumRows - placement.height)
+                var target = savedPlacement
+                target.column += columnDelta
+                // A small or horizontal drag shouldn't persist the temporary
+                // row of a neighbour displaced by the expanded Tools card.
+                if rowDelta != 0 { target.row = placement.row + rowDelta }
+                target = DashboardPlacementEngine.clamp(target)
                 drag = DashboardWidgetDragState(
                     kind: kind,
                     target: target,
@@ -296,10 +315,10 @@ struct DashboardDraggableWidget<Content: View>: View {
         .simultaneousGesture(
             DragGesture(minimumDistance: 4)
                 .onChanged { value in
-                    let origin = resizeOrigin ?? placement.span
+                    let origin = resizeOrigin ?? savedPlacement.span
                     if resizeOrigin == nil { resizeOrigin = origin }
                     let approximateColumn = max(1, size.width / CGFloat(max(1, placement.width)))
-                    let approximateRow = max(1, size.height / CGFloat(max(1, placement.height)))
+                    let approximateRow = DashboardCanvasLayout.rowHeight + DashboardCanvasLayout.spacing
                     let widthDelta = Int((value.translation.width / approximateColumn).rounded())
                     let heightDelta = Int((value.translation.height / approximateRow).rounded())
                     layoutModel.resize(

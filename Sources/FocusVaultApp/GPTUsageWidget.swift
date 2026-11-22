@@ -67,7 +67,11 @@ final class GPTUsageModel: ObservableObject {
 
 @MainActor
 struct GPTUsageWidget: View {
+    private enum Provider: String { case gpt, claude }
+
+    @AppStorage("dashboard-usage-provider") private var provider = Provider.gpt
     @StateObject private var model = GPTUsageModel()
+    @StateObject private var claude = ClaudeUsageModel()
     var startsServices = true
     private static let brisbane: DateFormatter = {
         let formatter = DateFormatter()
@@ -78,7 +82,29 @@ struct GPTUsageWidget: View {
     }()
 
     var body: some View {
-        GlassCard(cornerRadius: 26, tint: Tideglass.seafoam) {
+        GlassCard(cornerRadius: 26, tint: provider == .claude ? Tideglass.coral : Tideglass.seafoam) {
+            VStack(alignment: .leading, spacing: 14) {
+                Picker("Usage provider", selection: $provider) {
+                    Text("ChatGPT").tag(Provider.gpt)
+                    Text("Claude").tag(Provider.claude)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityIdentifier("usage-provider")
+
+                switch provider {
+                case .gpt: gptPane
+                case .claude: ClaudeUsagePane(model: claude, startsServices: startsServices)
+                }
+            }
+            .foregroundStyle(Tideglass.ink)
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    private var gptPane: some View {
+        Group {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text("GPT USAGE")
@@ -164,9 +190,6 @@ struct GPTUsageWidget: View {
                     .font(.system(size: 10))
                     .foregroundStyle(Tideglass.muted)
             }
-            .foregroundStyle(Tideglass.ink)
-            .padding(24)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .task {
             guard startsServices else { return }

@@ -17,10 +17,20 @@ extension FocusVaultAppModel {
             return
         }
 
+        guard !isBusy else {
+            let error = FocusVaultAppError.busy
+            lastError = error.localizedDescription
+            completion(.failure(error))
+            return
+        }
         lastError = nil
+        do { try refreshBlockerOnly() } catch {
+            lastError = error.localizedDescription
+            completion(.failure(error))
+            return
+        }
         if isSystemBlocked {
-            beginFocusSession(minutes: minutes)
-            completion(.success(()))
+            beginVerifiedFocusSession(minutes: minutes, completion: completion)
             return
         }
 
@@ -28,11 +38,25 @@ extension FocusVaultAppModel {
             guard let self else { return }
             switch result {
             case .success:
-                self.beginFocusSession(minutes: minutes)
-                completion(.success(()))
+                self.beginVerifiedFocusSession(minutes: minutes, completion: completion)
             case let .failure(error):
                 completion(.failure(error))
             }
+        }
+    }
+
+    private func beginVerifiedFocusSession(minutes: Int, completion: @escaping (Result<Void, Error>) -> Void) {
+        do {
+            try refreshBlockerOnly()
+            guard isSystemBlocked else { throw FocusVaultAppError.lockNotApplied }
+            beginFocusSession(minutes: minutes)
+            try refreshBlockerOnly()
+            guard sessionPhase == .active, isSystemBlocked else { throw FocusVaultAppError.lockNotApplied }
+            completion(.success(()))
+        } catch {
+            endFocusSession()
+            lastError = error.localizedDescription
+            completion(.failure(error))
         }
     }
 

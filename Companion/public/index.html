@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102f30">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="A quieter place to keep moving. Momentum, with you on your phone.">
+  <title>Vaulty · Momentum</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <a href="/" class="brand" aria-label="Vaulty home"><img src="/icons/icon-192.png" alt="" width="36" height="36"><span>vaulty<span class="brand-dot">.</span></span></a>
+      <button id="settings-toggle" class="quiet" aria-controls="settings" aria-expanded="false">Device</button>
+    </header>
+    <div id="connection" class="connection" role="status"><span class="status-dot"></span><span id="connection-text">Connecting to your Mac…</span><button id="reconnect" class="text-button" hidden>Try again</button></div>
+    <section id="settings" class="settings" aria-label="This device" hidden>
+      <div class="section-heading"><h2>This device</h2><button id="settings-close" class="text-button">Close</button></div>
+      <p id="device-name">Not paired yet.</p>
+      <p class="muted">GPT-6.1 Sol · Max thinking</p>
+      <div id="install-help" class="help"></div>
+      <button id="install-button" class="secondary" hidden>Install Vaulty</button>
+      <h3>Notifications</h3>
+      <p id="push-status" class="muted">Pair this device first. Notification previews never include your conversation.</p>
+      <div class="button-row"><button id="enable-push" class="secondary" hidden>Enable notifications</button><button id="disable-push" class="quiet" hidden>Turn off</button><button id="test-push" class="quiet" hidden>Test notification</button></div>
+      <p id="settings-feedback" role="status" class="muted"></p>
+      <button id="disconnect" class="danger" hidden>Disconnect this device</button>
+    </section>
+    <main>
+      <section id="pair-view" class="pair-view" hidden>
+        <div class="eyebrow">MOMENTUM, WITH YOU</div>
+        <h1>A little space.<br>A next step.</h1>
+        <p class="intro">Your Mac does the thinking.<br>Pick up the conversation here.</p>
+        <form id="pair-form" class="pair-form">
+          <h2>Connect your phone</h2>
+          <p class="muted">Open Vaulty on your Mac to get a pairing code.</p>
+          <label for="pair-code">8-character code</label>
+          <input id="pair-code" name="code" minlength="8" maxlength="8" pattern="[A-Za-z0-9]{8}" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXXXXXX" required>
+          <label for="pair-name">Device name</label>
+          <input id="pair-name" name="name" maxlength="64" autocomplete="off" placeholder="My phone" required>
+          <button id="pair-button" class="primary" type="submit">Connect to my Mac <span aria-hidden="true">↗</span></button>
+          <p id="pair-error" class="error" role="alert"></p>
+        </form>
+        <p class="privacy-note">A private connection to your Mac. No conversation history is saved on this device.</p>
+        <div id="pair-install" class="help"></div>
+      </section>
+      <section id="chat-view" class="chat-view" aria-label="Momentum conversation" hidden>
+        <div class="chat-heading"><div class="eyebrow">YOUR QUIET CORNER</div><h1>Momentum<span class="brand-dot">.</span></h1><p>Less noise. One thing at a time.</p></div>
+        <div id="account-state" class="notice" hidden></div>
+        <div id="history-error" class="notice" role="alert" hidden></div>
+        <button id="refresh-history" class="text-button" hidden>Reload conversation</button>
+        <div id="messages" class="messages" role="log" aria-label="Messages" aria-live="polite" aria-relevant="additions"></div>
+        <div id="empty-state" class="empty-state" hidden><span class="empty-mark" aria-hidden="true">↗</span><h2>What’s on your mind?</h2><p>Bring the messy bit. We can start there.</p></div>
+        <div id="pending-state" class="pending-state" role="status" hidden><p id="pending-status"></p><div class="button-row"><button id="retry-send" class="secondary" hidden>Retry same message</button><button id="discard-pending" class="quiet" hidden>Discard pending</button></div></div>
+      </section>
+    </main>
+  </div>
+  <footer id="composer-wrap" class="composer-wrap" hidden>
+    <form id="composer" class="composer">
+      <label for="message" class="sr-only">Message Momentum</label>
+      <textarea id="message" rows="1" maxlength="2000" placeholder="What’s the next small thing?"></textarea>
+      <button id="send" class="send" type="submit" aria-label="Send message">↑</button>
+    </form>
+    <div class="composer-caption"><span id="draft-note">Only your pending draft is stored on this device.</span><span id="char-count">0 / 2000</span></div>
+  </footer>
+  <noscript><p class="notice">Vaulty needs JavaScript to connect securely to your Mac.</p></noscript>
+</body>
+</html>

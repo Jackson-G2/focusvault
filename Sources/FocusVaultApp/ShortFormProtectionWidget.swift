@@ -6,7 +6,6 @@ struct ShortFormProtectionWidget: View {
     @EnvironmentObject private var model: FocusVaultAppModel
 
     var body: some View {
-        GlassCard(cornerRadius: 24, tint: model.isShortFormBlocked ? Tideglass.seafoam : Tideglass.signal) {
             VStack(alignment: .leading, spacing: 17) {
                 HStack {
                     Text("SHORT-FORM PROTECTION")
@@ -58,9 +57,7 @@ struct ShortFormProtectionWidget: View {
                     .foregroundStyle(Tideglass.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(20)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }
+
     }
 
 }

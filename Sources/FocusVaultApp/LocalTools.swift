@@ -6,6 +6,7 @@ import Foundation
 /// same-target extensions; only their shared immutable dependencies are internal.
 final class LocalToolsManager: ObservableObject {
     let caffeinate = CaffeinateController()
+    let dictation = DictationController()
     @Published private(set) var tools: [LocalToolRuntime]
     @Published var isPresentingManager = false
     @Published var isPresentingAddTool = false

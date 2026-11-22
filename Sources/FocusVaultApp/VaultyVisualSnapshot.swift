@@ -178,6 +178,7 @@ enum VaultyVisualSnapshot {
                 .environmentObject(tracker)
                 .environmentObject(learningGuide)
                 .environmentObject(tools)
+                .environmentObject(MomentumModel(stateURL: nil))
 
             return render(root, width: 1020, height: 1900, to: outputPath)
         } catch {

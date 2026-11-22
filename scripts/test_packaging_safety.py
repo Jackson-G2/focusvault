@@ -43,6 +43,27 @@ class PackagingSafetyTests(unittest.TestCase):
         self.assertEqual((root / "dist" / "Vaulty-macOS.zip").read_bytes(), b"previous archive")
         self.assertFalse(list((root / "dist").glob(".vaulty-package.*")))
 
+    def test_running_executable_symlink_is_rejected(self):
+        source = SOURCE.read_text()
+        body = 'import ctypes,' + source.split("python3 -c 'import ctypes,", 1)[1].split("' \"$APP_DIR/Contents/MacOS/$APP_NAME\"", 1)[0]
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            binary = root / 'Vaulty.app/Contents/MacOS/Vaulty'
+            binary.parent.mkdir(parents=True)
+            subprocess.run(['/usr/bin/clang', '-x', 'c', '-', '-o', str(binary)],
+                           input='#include <unistd.h>\nint main(void) { sleep(30); return 0; }\n',
+                           text=True, capture_output=True, check=True, timeout=15)
+            alias = root / 'alias'
+            alias.symlink_to(binary)
+            process = subprocess.Popen([str(alias), '30'])
+            try:
+                result = subprocess.run(['python3', '-c', body, str(binary)], capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn('Refusing to replace', result.stderr)
+            finally:
+                process.terminate()
+                process.wait(timeout=5)
+
     def test_failed_build_preserves_previous_artifacts(self):
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)

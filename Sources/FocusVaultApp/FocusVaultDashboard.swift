@@ -7,6 +7,7 @@ struct FocusVaultDashboard: View {
     @EnvironmentObject private var tracker: ProductivityTracker
     @EnvironmentObject private var learningGuide: VideoResearchModel
     @EnvironmentObject private var toolsManager: LocalToolsManager
+    @EnvironmentObject private var momentum: MomentumModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var hasAppeared = false
@@ -15,8 +16,8 @@ struct FocusVaultDashboard: View {
     @StateObject private var dashboardLayout: DashboardLayoutModel
     private let startsServices: Bool
 
-    init() {
-        startsServices = true
+    init(startsServices: Bool = true) {
+        self.startsServices = startsServices
         _dashboardLayout = StateObject(wrappedValue: DashboardLayoutModel())
     }
 
@@ -59,6 +60,7 @@ struct FocusVaultDashboard: View {
                 model.refresh()
                 tracker.start()
                 toolsManager.caffeinate.restoreEnabledState()
+                toolsManager.dictation.restoreEnabledState()
             }
             hasAppeared = true
         }
@@ -69,18 +71,6 @@ struct FocusVaultDashboard: View {
         }
         .sheet(isPresented: $showingSleepCalculator) {
             SleepCalculatorView()
-        }
-        .sheet(
-            item: Binding(
-                get: { model.unlockChallengeRequest },
-                set: { request in
-                    if request == nil, model.unlockChallengeRequest != nil {
-                        model.cancelUnlockChallenge()
-                    }
-                }
-            )
-        ) { _ in
-            UnlockChallengeSheet(model: model)
         }
     }
 
@@ -131,10 +121,20 @@ struct FocusVaultDashboard: View {
             IntentionWidget()
         case .taskClock:
             TaskClockWidget()
+        case .momentum:
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Momentum").font(.system(size: 20, weight: .semibold))
+                Text("Your agent now has its own chat tab.").foregroundStyle(Tideglass.muted)
+                Button("Open conversation") {
+                    NotificationCenter.default.post(name: Notification.Name("VaultyOpenMomentumChat"), object: nil)
+                }.buttonStyle(GlassButtonStyle(tint: Tideglass.seafoam))
+                Spacer(minLength: 0)
+            }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 26))
         case .youtubeProtection:
             YouTubeProtectionWidget()
         case .shortFormProtection:
-            ShortFormProtectionWidget()
+            EmptyView() // Now included beneath the YouTube blocker.
         case .localTools:
             LocalToolsWidget()
         case .sleepCalculator:

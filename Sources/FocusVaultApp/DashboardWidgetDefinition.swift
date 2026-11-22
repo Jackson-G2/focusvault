@@ -10,13 +10,14 @@ enum DashboardWidgetKind: String, CaseIterable, Codable, Identifiable {
     case learningGuide
     case gptUsage
     case filesFolders
+    case momentum
     case rhythm
 
     // Keep the retired raw value decodable so existing layouts migrate without
     // resetting the user's remaining widget positions.
     static let allCases: [DashboardWidgetKind] = [
-        .intention, .taskClock, .youtubeProtection, .shortFormProtection,
-        .localTools, .sleepCalculator, .learningGuide, .gptUsage, .filesFolders
+        .intention, .taskClock, .youtubeProtection,
+        .localTools, .sleepCalculator, .learningGuide, .gptUsage, .filesFolders, .momentum
     ]
 
     var id: String { rawValue }
@@ -32,6 +33,7 @@ enum DashboardWidgetKind: String, CaseIterable, Codable, Identifiable {
         case .learningGuide: return "Learn next"
         case .gptUsage: return "GPT usage"
         case .filesFolders: return "Files & Folders"
+        case .momentum: return "Momentum"
         case .rhythm: return "Rhythm"
         }
     }
@@ -47,6 +49,7 @@ enum DashboardWidgetKind: String, CaseIterable, Codable, Identifiable {
         case .learningGuide: return DashboardWidgetSpan(width: 2, height: 1)
         case .gptUsage: return DashboardWidgetSpan(width: 2, height: 2)
         case .filesFolders: return DashboardWidgetSpan(width: 2, height: 1)
+        case .momentum: return DashboardWidgetSpan(width: 2, height: 2)
         case .rhythm: return DashboardWidgetSpan(width: 2, height: 2)
         }
     }
@@ -71,6 +74,8 @@ enum DashboardWidgetKind: String, CaseIterable, Codable, Identifiable {
             return DashboardWidgetPlacement(kind: self, column: 2, row: 6, width: 2, height: 2)
         case .filesFolders:
             return DashboardWidgetPlacement(kind: self, column: 0, row: 7, width: 2, height: 1)
+        case .momentum:
+            return DashboardWidgetPlacement(kind: self, column: 0, row: 9, width: 4, height: 2)
         case .rhythm:
             return DashboardWidgetPlacement(kind: self, column: 2, row: 6, width: 2, height: 2)
         }

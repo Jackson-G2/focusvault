@@ -4,7 +4,9 @@ import Foundation
 /// clamp them before adding dimensions or testing intersections.
 enum DashboardPlacementEngine {
     static let columnCount = 4
-    static let maximumRows = 40
+    // Grow by a full spare row per supported widget so a new widget can be
+    // appended without moving a dense, valid layout from the previous release.
+    static let maximumRows = max(40, DashboardWidgetKind.allCases.count * 5)
 
     static func clamp(_ placement: DashboardWidgetPlacement) -> DashboardWidgetPlacement {
         var result = placement
@@ -18,7 +20,7 @@ enum DashboardPlacementEngine {
 
     static func restore(_ stored: [DashboardWidgetPlacement]) -> [DashboardWidgetPlacement] {
         var seen = Set<DashboardWidgetKind>()
-        var result = resolve(stored.filter { $0.kind != .rhythm && seen.insert($0.kind).inserted }.map(clamp))
+        var result = resolve(stored.filter { DashboardWidgetKind.allCases.contains($0.kind) && seen.insert($0.kind).inserted }.map(clamp))
         for kind in DashboardWidgetKind.allCases where seen.insert(kind).inserted {
             result.append(firstFreePosition(for: kind.defaultPlacement, occupied: result))
         }
@@ -39,11 +41,29 @@ enum DashboardPlacementEngine {
         return occupied.sorted(by: readingOrder)
     }
 
+    /// The Tools card can borrow rows at display time. Keep the saved spans
+    /// and positions intact so removing tools restores the original canvas.
+    static func presenting(_ placements: [DashboardWidgetPlacement], toolsRows: Int) -> [DashboardWidgetPlacement] {
+        guard var tools = placements.first(where: { $0.kind == .localTools }), toolsRows > tools.height else {
+            return placements.sorted(by: readingOrder)
+        }
+        tools.height = toolsRows
+        var occupied = [tools]
+        for var widget in placements.sorted(by: readingOrder) where widget.kind != .localTools {
+            while let nextRow = occupied.filter({ widget.intersects($0) }).map(\.maximumRow).max() {
+                widget.row = nextRow
+            }
+            occupied.append(widget)
+        }
+        // This is presentation only: don't wrap or cap at the saved canvas limit.
+        return occupied.sorted(by: readingOrder)
+    }
+
     static func legacyOrder(_ raw: [String]?) -> [DashboardWidgetKind]? {
         guard let raw, !raw.isEmpty else { return nil }
         var seen = Set<DashboardWidgetKind>()
         var result = raw.compactMap(DashboardWidgetKind.init(rawValue:))
-            .filter { $0 != .rhythm && seen.insert($0).inserted }
+            .filter { DashboardWidgetKind.allCases.contains($0) && seen.insert($0).inserted }
         for kind in DashboardWidgetKind.allCases where seen.insert(kind).inserted { result.append(kind) }
         return result
     }
@@ -83,8 +103,8 @@ enum DashboardPlacementEngine {
                 if !occupied.contains(where: { candidate.intersects($0) }) { return candidate }
             }
         }
-        // Seven supported widgets, each at most four rows, fit in forty rows
-        // even at one column. Reaching this indicates a programming error.
+        // Supported widgets are bounded at four rows, with extra capacity for
+        // additive migration. Reaching this indicates a programming error.
         preconditionFailure("Dashboard placement capacity invariant was violated")
     }
 }

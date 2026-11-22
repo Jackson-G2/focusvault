@@ -124,7 +124,7 @@ enum AppRefactorSelfTest {
         let layout = DashboardLayoutModel(defaults: defaults, key: "extremes", legacyKey: "unused")
         try validate(layout.placements)
         for kind in DashboardWidgetKind.allCases {
-            layout.move(kind, toColumn: 0, row: 39)
+            layout.move(kind, toColumn: 0, row: DashboardPlacementEngine.maximumRows - 1)
             layout.resize(kind, width: 4, height: 4)
             try validate(layout.placements)
         }
@@ -148,7 +148,7 @@ enum AppRefactorSelfTest {
     private static func validate(_ placements: [DashboardWidgetPlacement]) throws {
         try check(placements.count == DashboardWidgetKind.allCases.count, "layout lost a supported widget")
         for placement in placements {
-            try check(placement.column >= 0 && placement.maximumColumn <= 4 && placement.row >= 0 && placement.maximumRow <= 40,
+            try check(placement.column >= 0 && placement.maximumColumn <= 4 && placement.row >= 0 && placement.maximumRow <= DashboardPlacementEngine.maximumRows,
                       "layout exceeded canvas bounds")
         }
         for index in placements.indices {

@@ -7,6 +7,8 @@ struct VaultyApp: App {
     @StateObject private var tracker = ProductivityTracker()
     @StateObject private var learningGuide = VideoResearchModel()
     @StateObject private var toolsManager = LocalToolsManager()
+    @StateObject private var momentum = MomentumModel()
+    @StateObject private var chat = MomentumChatModel()
 
     init() {
         if let status = AppCommandDispatcher.execute(arguments: CommandLine.arguments) {
@@ -31,11 +33,13 @@ struct VaultyApp: App {
                 )
                 .frame(width: UnlockChallengeLayout.width, height: UnlockChallengeLayout.height)
             } else {
-                FocusVaultDashboard()
+                VaultyWorkspaceView()
                 .environmentObject(model)
                 .environmentObject(tracker)
                 .environmentObject(learningGuide)
                 .environmentObject(toolsManager)
+                .environmentObject(momentum)
+                .environmentObject(chat)
                 .frame(minWidth: 820, minHeight: 610)
                 .onOpenURL { url in
                     model.handleOpenURL(url)

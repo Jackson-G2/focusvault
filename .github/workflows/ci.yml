@@ -11,5 +11,22 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.12.1'
+          cache: npm
+          cache-dependency-path: |
+            MomentumAgent/package-lock.json
+            Companion/package-lock.json
+      - name: Install packaged helper dependencies
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          ln -s "$(command -v node)" "$HOME/.local/bin/node"
+          npm ci --prefix MomentumAgent
+          npm ci --prefix Companion
+      - name: Verify Companion and local bridge
+        run: |
+          npm test --prefix Companion
+          node --test scripts/test_companion_bridge.mjs scripts/test_companion_integration.mjs
       - name: Verify core, legacy alias, Python, browser, CLI and packaged app
         run: make verify

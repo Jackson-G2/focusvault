@@ -23,7 +23,7 @@ Vaulty is a free, open-source macOS website blocker that helps you vault in, blo
 | 🎮 **Win your unlock** | Grid Shot, Typing Sprint, and the optional Signal Shift — deliberate friction, then a real 45-minute break |
 | 🖥 **Native macOS app** | SwiftUI with Liquid Glass on macOS 26+, material fallback on older Macs |
 | 🔒 **Honest protection** | Reversible `/etc/hosts` edits and a root guard that enforces the lease even if the app closes |
-| 🧰 **Extras** | Sleep calculator, local tool launcher, GPT usage card, and a learn-next guide |
+| 🧰 **Extras** | Sleep calculator, auto-growing Tools widget, ChatGPT and Claude usage, and a learn-next guide |
 | 💸 **Free forever** | MIT licensed, no subscription, no telemetry |
 
 **Quick start:**
@@ -31,6 +31,8 @@ Vaulty is a free, open-source macOS website blocker that helps you vault in, blo
 ```sh
 git clone https://github.com/Jackson-G2/focusvault.git
 cd focusvault
+npm ci --prefix MomentumAgent
+npm ci --prefix Companion
 make app
 open dist/Vaulty.app
 ```
@@ -39,20 +41,24 @@ Then write a short intention, set your task estimate, and hit the task clock. Th
 
 ### First run (about 2 minutes)
 
-1. **Open Vaulty** — `make app && open dist/Vaulty.app`. No installer, no account, nothing sent anywhere.
+1. **Open Vaulty** — follow the quick start above. The blocker needs no account; AI chat and usage integrations are optional.
 2. **Write a one-line intention and set your estimate**, then start the Task clock. The first YouTube action installs a small local guard and asks for **one** administrator password — after that, `Lock now` never asks again. (Each unlock still requests a fresh approval; that's deliberate.)
 3. **Optionally add the browser companion** (Chrome, Edge, Brave) with the Channel Vault button. It filters Reels and Shorts by URL path. Without it, the hosts-level vault still covers every browser.
-4. **Optional extras work with no setup** — the sleep calculator and unlock games run immediately. The GPT usage card wants Python 3 and a signed-in Codex CLI; `Learn next` only runs when you click it.
+4. **Optional extras** — the sleep calculator and unlock games run immediately. The usage card connects to your signed-in Codex or Claude Code CLI; `Learn next` only runs when you click it.
 
 That's the entire setup. Everything below is the detailed reference.
 
 It keeps the original YouTube blocker and adds a separate short-form vault. Each feature writes its own clearly marked, reversible section to `/etc/hosts`; the short-form vault covers TikTok, Instagram, YouTube, and Facebook hostnames, while the browser companion adds path-level protection for Reels and Shorts. Vaulty is intentionally transparent rather than pretending to be impossible to bypass: a determined administrator can remove the block, use a VPN or secure DNS, or switch devices.
 
-## GPT usage and saved resets
+## Subscription usage and Momentum
 
 The GPT usage dashboard card shows the signed-in ChatGPT/Codex account's weekly allowance remaining, its next automatic refresh, and the exact expiry of available saved Full resets. All reset dates are displayed in Brisbane time (AEST). The card refreshes every five minutes while the dashboard is open; its refresh button fetches immediately. If a refresh fails, the card labels its last successful result rather than presenting it as current. Unknown weekly limits or expiry details are shown as unavailable.
 
 Requires Python 3 and the Codex CLI signed in with ChatGPT. Vaulty uses the documented local `codex app-server` account reader; it does not start chats or redeem resets. The helper returns only the fields needed for display and does not copy authentication credentials. This allowance is the account's shared Codex/agentic usage budget, not a separate meter for every ChatGPT model.
+
+In the same card, choose **Claude → Connect**. Vaulty uses Claude Code's `/usage` to show your 5-hour and 7-day limits and reset times. It uses the existing CLI sign-in and does not send a model prompt. See the [Claude Code setup guide](https://code.claude.com/docs/en/setup) if the CLI is missing.
+
+In **Momentum**, choose the subscription and model from the toolbar. ChatGPT / Codex defaults to **GPT‑6.2 Sol · XHigh**. Claude uses your Claude Code sign-in. See [Momentum chat](MOMENTUM-CHAT.md) for what is sent to the selected provider.
 
 ## Why Vaulty
 
@@ -68,6 +74,7 @@ Requires Python 3 and the Codex CLI signed in with ChatGPT. Vaulty uses the docu
 
 - macOS 13 or newer
 - Swift 5.9+ toolchain (Xcode Command Line Tools are enough)
+- Node.js 26.4+ and npm for dependency installation and Momentum/Companion
 - `sudo` access when managing `/etc/hosts`
 - Python 3, `yt-dlp`, and an authenticated Pi CLI for the optional learning guide
 

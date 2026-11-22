@@ -15,16 +15,28 @@ def check_contracts() -> list:
     sources = {path.name: path.read_text() for path in sorted(APP.glob("*.swift"))}
     combined = "\n".join(sources.values())
     required = [
-        "toggle-youtube-vault", "toggle-short-form-vault", "open-channel-vault-setup",
+        "toggle-youtube-vault", "toggle-short-form-vault", "open-chrome-account-picker",
         "open-sleep-calculator", "start-task-clock", "pause-task-clock", "resume-task-clock",
         "end-task-clock", "learning-guide-action", "reset-dashboard-widgets", "arrange-dashboard-widgets",
         "add-local-tool", "manage-local-tools", "save-local-tool", "choose-unlock-gridShot",
         "choose-unlock-typingSprint", "choose-unlock-signalShift", "start-grid-shot",
         "confirm-grid-shot-unlock", "typing-sprint-input", "start-typing-sprint",
         "confirm-typing-sprint-unlock", "signal-cell-", "cancel-signal-shift", "start-signal-shift",
-        "replay-signal-path", "confirm-signal-shift-unlock", "move-widget-", "resize-widget-", "widget-menu-",
+        "replay-signal-path", "confirm-signal-shift-unlock", "move-widget-", "resize-widget-",
+        # The retired widget menu was replaced by direct drag/resize controls.
+        "open-momentum", "momentum-checkin", "momentum-start", "momentum-pause",
+        "momentum-cancel", "momentum-source", "momentum-minutes",
     ]
     failures = ["missing accessibility identifier: " + key for key in required if key not in combined]
+    for name in ("FilesFoldersWidget.swift", "LearningGuideWidget.swift"):
+        if "maxHeight: .infinity, alignment: .topLeading" not in sources.get(name, ""):
+            failures.append(name + " must pin its contents to the top")
+    if "ShortFormProtectionWidget()" not in sources.get("YouTubeProtectionWidget.swift", ""):
+        failures.append("short-form blocker must appear beneath YouTube")
+    if 'Text("Channel vault")' in combined:
+        failures.append("retired Channel vault control remains visible")
+    if "open-chrome-account-picker" in sources.get("LocalToolsView.swift", ""):
+        failures.append("Chrome accounts belongs beside Memo Files, not Tools")
     if "repeatForever" in sources.get("AppBackground.swift", ""):
         failures.append("idle backdrop must not schedule continuous decorative animation")
     if "!materialSnapshot, !isProminent" not in sources.get("GlassUI.swift", ""):

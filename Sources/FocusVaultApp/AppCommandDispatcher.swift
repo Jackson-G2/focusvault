@@ -6,8 +6,14 @@ import Foundation
 enum AppCommandDispatcher {
     static func execute(arguments: [String]) -> Int32? {
         let commands: [(String, (String) -> Int32)] = [
+            ("--dictation-self-test", { DictationSelfTest.run(directory: $0) }),
             ("--tool-supervisor", { LocalToolProcessSupervisor.run(configurationPath: $0) }),
             ("--render-tools-preview", VaultyVisualSnapshot.renderTools),
+            ("--render-momentum-preview", MomentumSelfTest.render),
+            ("--momentum-live-smoke", MomentumLiveSmoke.run),
+            ("--momentum-chat-ui-smoke", MomentumChatSelfTest.runUI),
+            ("--momentum-chat-live-smoke", MomentumChatSelfTest.runLive),
+            ("--momentum-ui-smoke", MomentumLiveSmoke.runFixture),
             ("--render-signal-shift-preview", VaultyVisualSnapshot.renderSignalShift),
             ("--render-signal-success-preview", VaultyVisualSnapshot.renderSignalShiftSuccess),
             ("--render-unlock-hub-preview", VaultyVisualSnapshot.renderUnlockHub),
