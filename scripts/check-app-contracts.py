@@ -22,9 +22,13 @@ def check_contracts() -> list:
         "choose-unlock-typingSprint", "choose-unlock-signalShift", "start-grid-shot",
         "confirm-grid-shot-unlock", "typing-sprint-input", "start-typing-sprint",
         "confirm-typing-sprint-unlock", "signal-cell-", "cancel-signal-shift", "start-signal-shift",
-        "replay-signal-path", "confirm-signal-shift-unlock", "move-widget-", "resize-widget-", "widget-menu-",
+        "replay-signal-path", "confirm-signal-shift-unlock", "move-widget-", "resize-widget-",
     ]
     failures = ["missing accessibility identifier: " + key for key in required if key not in combined]
+    # Arrange mode replaced the menu with direct move and resize controls.
+    grid = sources.get("DashboardWidgetGrid.swift", "")
+    if "moveGesture(in:" not in grid or "resizeHandle(in:" not in grid or "layoutModel.cycleSize(" not in grid:
+        failures.append("Arrange mode must expose move, resize and click-to-cycle controls")
     if "repeatForever" in sources.get("AppBackground.swift", ""):
         failures.append("idle backdrop must not schedule continuous decorative animation")
     if "!materialSnapshot, !isProminent" not in sources.get("GlassUI.swift", ""):

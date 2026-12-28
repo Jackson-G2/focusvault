@@ -145,7 +145,7 @@ Inside the app:
 
 - Write a short local intention so the protected stretch has a reason.
 - Set the exact task estimate in whole minutes, from 1 to 240, before starting the Task clock. The same clock works for short 10-minute tasks and longer 25-, 50-, or 90-minute stretches.
-- Use `Arrange` to open a four-column Apple-style canvas. Drag a widget’s orange move label to any grid slot, keep intentional gaps, drag its bottom-right handle to resize continuously, or use its menu for Compact/Wide/Tall/Large presets and keyboard-friendly nudges. Exact positions and dimensions persist locally; `Reset` restores the default canvas.
+- Use `Arrange` to open a four-column Apple-style canvas. Drag anywhere on a widget to move it. Drag the bottom-right handle to resize it, or click the handle to cycle through sizes. Exact positions and dimensions persist locally; `Reset` restores the default canvas.
 - The first YouTube action installs a narrow local guard and asks for one administrator approval. After setup, `Lock now` never asks for a password.
 - `Unlock` opens a fixed-size task hub where you choose Grid Shot, Typing Sprint, or optional Signal Shift. Winning leaves the stable game sheet open; `Unlock YouTube` then requests fresh administrator approval. The sheet closes only after Vaulty verifies both an active 45-minute guard lease and the removal of the hosts-file block. A failed or unverified submission stays visible with a retry explanation.
 - Signal Shift is optional and never selected automatically or required for access.
