@@ -7,7 +7,7 @@ app-test:
 	scripts/app-smoke-test.sh
 
 test:
-	python3 -m unittest discover -s ResearchAgent/tests -v
+	PYTHONPATH="ResearchAgent:$${PYTHONPATH:-}" python3 -m unittest discover -s ResearchAgent/tests -v
 	python3 -m unittest discover -s scripts -p 'test_*.py' -v
 	swift run vaulty-self-test
 	$(MAKE) extension-test
@@ -19,7 +19,7 @@ supporter-monitor-test:
 	python3 -m unittest scripts.test_vaulty_supporter_monitor -v
 
 research-test:
-	python3 -m unittest discover -s ResearchAgent/tests -v
+	PYTHONPATH="ResearchAgent:$${PYTHONPATH:-}" python3 -m unittest discover -s ResearchAgent/tests -v
 
 extension-test:
 	@set -e; for suite in BrowserExtension/tests/*.test.js; do node "$$suite"; done
