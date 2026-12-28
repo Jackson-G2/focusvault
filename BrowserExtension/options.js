@@ -9,7 +9,9 @@
   function lineForChannel(channel) {
     const handle = channel.handles?.[0] ? `@${channel.handles[0]}` : "";
     const id = channel.ids?.[0] || "";
-    return [channel.name || handle || id, handle, id].filter(Boolean).join(" | ");
+    if (!handle && channel.name === id) return id;
+    if (!id && channel.name === handle) return handle;
+    return [channel.name || handle || id, handle, id].join(" | ").replace(/ \| $/, "");
   }
 
   function load() {
@@ -25,7 +27,7 @@
     list.value.split(/\r?\n/).forEach((rawLine, index) => {
       const line = rawLine.trim();
       if (!line) return;
-      const parts = line.split("|").map((part) => part.trim()).filter(Boolean);
+      const parts = line.split("|").map((part) => part.trim());
       let entry;
       if (parts.length === 1) {
         entry = parts[0].startsWith("UC")
@@ -59,16 +61,24 @@
       message.className = "message error";
       return;
     }
-    chrome.storage.sync.set({ allowedChannels: parsed.entries }, () => {
-      message.textContent = "Allowlist saved. Your channel vault is active.";
+    storeChannels(parsed.entries, "Channels saved.");
+  }
+
+  function storeChannels(entries, confirmation) {
+    chrome.storage.sync.set({ allowedChannels: entries }, () => {
+      if (chrome.runtime.lastError) {
+        message.textContent = "Chrome could not save the list. Check your storage and try again.";
+        message.className = "message error";
+        return;
+      }
+      load();
+      message.textContent = confirmation;
       message.className = "message success";
     });
   }
 
   function reset() {
-    chrome.storage.sync.set({ allowedChannels: policy.DEFAULT_CHANNELS }, load);
-    message.textContent = "Defaults restored: Alex Hormozi and MoreMozi.";
-    message.className = "message success";
+    storeChannels(policy.DEFAULT_CHANNELS, "Defaults restored. Alex Hormozi and MoreMozi are allowed.");
   }
 
   function loadGuardStatus() {
@@ -86,7 +96,7 @@
           guardStatus.textContent = "Timed YouTube session open. Fallback settings can be edited now.";
           guardStatus.className = "message";
         } else {
-          guardStatus.textContent = "Native guard unavailable. This allowlist is currently the active fallback.";
+          guardStatus.textContent = "Channel filtering is active. Connecting Vaulty for Mac switches YouTube to timed sessions.";
           guardStatus.className = "message";
         }
       }

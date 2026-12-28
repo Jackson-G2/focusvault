@@ -13,6 +13,11 @@ const cases = [
     platform: "instagram"
   },
   {
+    name: "Instagram Reels feed",
+    url: "https://www.instagram.com/reels/",
+    platform: "instagram"
+  },
+  {
     name: "Instagram story",
     url: "https://m.instagram.com/stories/creator/123/",
     platform: "instagram"
@@ -50,8 +55,11 @@ for (const testCase of cases) {
 
 const safeRoutes = [
   ["https://www.instagram.com/p/long-form-photo/", "not-short-form"],
+  ["https://www.instagram.com/aymh/redirect-cycle/?t=3&rcs=sample", "not-short-form"],
   ["https://www.youtube.com/watch?v=long-form-video", "not-short-form"],
   ["https://www.facebook.com/groups/focus", "not-short-form"],
+  ["https://www.facebook.com/aymh/redirect-cycle/?t=3&rcs=sample", "not-short-form"],
+  ["https://www.facebook.com/ads/library/?active_status=active&country=AU&sort_data[mode]=total_impressions", "not-short-form"],
   ["https://example.com/reel/123", "outside"]
 ];
 

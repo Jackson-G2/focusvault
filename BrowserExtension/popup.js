@@ -22,13 +22,14 @@
   function renderTimedGate(status) {
     list.hidden = true;
     currentStatus = status;
+    action.hidden = false;
     action.disabled = false;
     title.textContent = "YouTube gate";
 
     if (status.locked !== false || Number(status.remainingSeconds) <= 0) {
       statusLine.lastChild.textContent = " Locked";
       setDot("locked");
-      copy.textContent = "Unlock in Vaulty with your Mac password, then clear three Signal Shift rooms.";
+      copy.textContent = "Complete a challenge in Vaulty on your Mac, then approve a 45-minute session.";
       action.textContent = "Unlock for 45 minutes";
       return;
     }
@@ -41,12 +42,11 @@
 
   function renderFallback(channels) {
     currentStatus = null;
-    title.textContent = "Channel vault";
-    statusLine.lastChild.textContent = " Companion only";
+    title.textContent = "YouTube";
+    statusLine.lastChild.textContent = " Channels only";
     setDot("");
-    copy.textContent = "Finish Vaulty’s one-time guard setup for password-gated 45-minute sessions. Until then, only these channels can open.";
-    action.textContent = "Open Vaulty setup";
-    action.disabled = false;
+    copy.textContent = "Only these channels and their videos can open. The home feed and search are blocked.";
+    action.hidden = true;
     list.hidden = false;
     list.textContent = "";
     for (const channel of channels) {
@@ -80,13 +80,10 @@
   }
 
   action.addEventListener("click", () => {
-    if (!currentStatus) {
-      window.location.href = "vaulty://unlock-youtube";
-      return;
-    }
+    if (!currentStatus) return;
 
     if (currentStatus.locked !== false || Number(currentStatus.remainingSeconds) <= 0) {
-      const url = chrome.runtime.getURL("blocked.html?mode=youtube-session&from=https%3A%2F%2Fwww.youtube.com%2F");
+      const url = chrome.runtime.getURL("blocked.html?mode=youtube-session");
       chrome.tabs.create({ url });
       window.close();
       return;

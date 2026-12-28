@@ -1,58 +1,45 @@
-# Vaulty browser companion
+# Vaulty for Chrome
 
-The Vaulty browser companion protects attention in three layers:
+<img src="../Brand/vaulty-extension.png" alt="Vaulty blue safe" width="96">
 
-- **Timed YouTube gate:** after Vaulty’s one-time native-guard setup, every non-Shorts YouTube page follows the same locked/45-minute lease as the Mac app.
-- **Active-tab relock:** a local timer, Chrome alarm, and native-state check replace an already-playing YouTube tab with Vaulty’s lock page when the lease expires.
-- **Short-form guard:** blocks TikTok, Instagram Reels/Stories, YouTube Shorts, and Facebook Reels before a direct URL opens. Known short-form links are also intercepted in supported feeds.
+[Download Vaulty for Chrome 0.14.0](https://github.com/Jackson-G2/focusvault/releases/download/chrome-v0.14.0/vaulty-chrome-0.14.0.zip) · [Privacy policy](PRIVACY.md) · [Report a problem](https://github.com/Jackson-G2/focusvault/issues)
 
-The extension can read the root guard’s state and request an early lock. It cannot request an unlock. Unlocking always returns to Vaulty for the macOS administrator password, a user-selected Grid Shot, Typing Sprint, or optional Signal Shift task, and an explicit native confirmation. Signal Shift is never automatic or required.
+Vaulty blocks YouTube Shorts, Instagram Reels and Stories, Facebook Reels, fb.watch and TikTok. It hides known short-video links in supported feeds. The extension allows Facebook Ads Library, regular posts and Facebook and Instagram sign-in redirects. A separate system-wide site block can still prevent a page from loading.
 
-## Install in Chrome, Edge, or Brave
+**YouTube is restricted by default.** Without the Mac helper, the home feed, search and unlisted channels are blocked. The initial allowed channels are Alex Hormozi and MoreMozi. Change these in **Channel settings**. Shorts stay blocked even on allowed channels.
 
-1. Open the browser’s extensions page, for example `chrome://extensions`.
-2. Turn on Developer mode.
-3. Choose **Load unpacked**.
-4. Select this `BrowserExtension` directory.
-5. Keep the extension enabled.
-6. In Vaulty, use the YouTube control once and approve the one-time guard setup. Vaulty installs the local native-messaging manifest for Chrome, Edge, and Brave.
-7. Reload the extension after updating its source.
+## Install the GitHub download
 
-The manifest contains a pinned public key, giving this unpacked extension the stable ID required by Chrome native messaging:
+1. Download the ZIP above and extract it into a permanent folder.
+2. Open `chrome://extensions`, enable **Developer mode** and select **Load unpacked**.
+3. Choose the extracted folder containing `manifest.json`. Pin Vaulty for quick access to channel settings.
+4. Reload open social tabs. Repeat the installation in each Chrome profile where you want filtering.
 
-```text
-apgojdoelgpjfpmiohffnbkfcbjhjhob
-```
+For source installs, select the `BrowserExtension` directory. To update an unpacked copy, replace its files in the same folder and click **Reload** on the extensions page.
 
-## Fallback channel vault
+## Choose channels
 
-Before the native guard is paired, Vaulty fails down to an exact YouTube channel allowlist rather than opening all of YouTube. The defaults are:
-
-- Alex Hormozi — `@AlexHormozi` — `UCUyDOdBWhC1MCxEjC46d-zw`
-- MoreMozi — `@MoreMozi` — `UCrvchO1h6lWZAuGaa1LqX9Q`
-
-Open the extension settings to edit one channel per line:
+Open Vaulty in the toolbar, then **Channel settings**. Enter one @handle or channel ID per line. For a named channel you can also use the following format.
 
 ```text
 Name | @handle | channel ID
 ```
 
-When the native guard is paired and locked, fallback edits are disabled. If the paired native host later disappears, the extension fails closed.
+Chrome may sync your channel choices across devices. No Vaulty account is needed.
 
-## Tests
+## Optional Mac integration
+
+The GitHub build uses the stable extension ID `apgojdoelgpjfpmiohffnbkfcbjhjhob`. In the Mac app, use the YouTube control once to install the helper. When paired, the Mac lock replaces channel filtering. Complete a challenge and approve a 45-minute session on your Mac to watch longer videos. The extension can end a session early. If a paired helper disappears, YouTube stays locked.
+
+## Build and test
+
+From the repository root, run the following with Node.js and Python 3.
 
 ```sh
-node BrowserExtension/tests/policy.test.js
-node BrowserExtension/tests/short-form.test.js
-node BrowserExtension/tests/session-policy.test.js
+make extension-test
+python3 scripts/package-extension.py
 ```
 
-The suites cover exact handles/IDs, owner inspection, impersonators, feeds, supported short-form routes, fixed-deadline decisions, native-host fallback, and the pinned extension identity.
+The script writes two ZIPs under `dist/`. The `vaulty-chrome` build keeps the development public key for the Mac helper. The `vaulty-store` upload leaves signing to the Chrome Web Store. The store assigns its own ID, which must be authorized in the Mac helper before timed sessions can work with that distribution.
 
-## Security and limitations
-
-- This is strong self-binding friction, not MDM or tamper-proof parental control.
-- An administrator can remove the hosts rule/helper; a user can disable the extension, use another browser profile, another resolver/VPN, or another device.
-- Hosts-file enforcement is the cross-browser backstop, but only the extension can immediately replace an already-loaded encrypted YouTube page.
-- Social sites can change their DOM, so feed-link selectors may need maintenance.
-- Vaulty never receives, stores, or logs the macOS password. Authorization is handled by macOS Authorization Services.
+Site layouts change over time. [Open an issue](https://github.com/Jackson-G2/focusvault/issues) if a Reel slips through. Use a public example and remove private URL parameters.

@@ -81,6 +81,16 @@ test("large mutation bursts are bounded and the extension's own guard is ignored
   assert.equal(child.dataset.vaultyShortFormBlocked, undefined);
   assert.equal(app.fullScans(), 1);
 });
+test("work pages stay accessible and their tokens never appear on a block page", () => {
+  for (const site of ["instagram", "facebook"]) {
+    const app = content(`https://www.${site}.com/aymh/redirect-cycle/?t=3&rcs=private-example`);
+    assert.equal(app.redirects.length, 0);
+    app.click.emit({ target: new Element(`https://www.${site}.com/reel/123`),
+      preventDefault() {}, stopImmediatePropagation() {} });
+    assert.equal(app.redirects.length, 1);
+    assert.doesNotMatch(app.redirects[0], /private-example|redirect-cycle|from=/);
+  }
+});
 test("direct short-form clicks are intercepted without native privilege calls", () => {
   const app = content();
   let prevented = 0;

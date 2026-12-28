@@ -123,6 +123,7 @@
       return {
         state: "block",
         platform,
+        route,
         platformName: definition.name,
         reason: "known-short-form-route"
       };

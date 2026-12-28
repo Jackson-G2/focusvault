@@ -47,18 +47,28 @@
     sessionPollTimer = null;
   }
 
-  function blockPage(decision = {}) {
-    const params = new URLSearchParams({ from: location.href });
+  function blockPage(decision = {}, fromClick = false) {
+    // The address bar can contain private sign-in tokens. Never copy a source URL.
+    const params = new URLSearchParams();
     if (decision.platform) {
       params.set("platform", decision.platform);
       params.set("mode", "short-form");
+      if (decision.platform === "instagram" && decision.route === "stories") {
+        params.set("route", "stories");
+      }
     } else if (decision.reason === "youtube-session-locked") {
       params.set("mode", "youtube-session");
+      const url = new URL(location.href);
+      const video = url.hostname === "youtu.be" ? url.pathname.slice(1)
+        : url.pathname === "/watch" ? url.searchParams.get("v") : null;
+      if (video && /^[\w-]{11}$/.test(video)) params.set("v", video);
     }
     if (decision.reason) params.set("reason", decision.reason);
 
     const target = chrome.runtime.getURL(`blocked.html?${params.toString()}`);
-    if (location.href !== target) location.replace(target);
+    if (location.href === target) return;
+    if (fromClick) location.assign(target);
+    else location.replace(target);
   }
 
   function finish(decision, token) {
@@ -146,7 +156,7 @@
 
     event.preventDefault();
     event.stopImmediatePropagation();
-    blockPage(decision);
+    blockPage(decision, true);
   }
 
   function isYouTubePage(rawUrl) {
@@ -282,6 +292,10 @@
   });
 
   window.addEventListener("yt-navigate-finish", evaluate);
+  // Facebook and Instagram can switch to a Reel without a full page load.
+  window.navigation?.addEventListener("currententrychange", () => {
+    if (!isYouTubePage(location.href)) evaluate();
+  });
   window.addEventListener("popstate", evaluate);
   window.addEventListener("hashchange", evaluate);
 

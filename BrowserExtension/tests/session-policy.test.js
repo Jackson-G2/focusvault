@@ -32,7 +32,20 @@ test("manifest pins the native-messaging extension identity", () => {
   assert.equal(extensionID, "apgojdoelgpjfpmiohffnbkfcbjhjhob");
   assert.ok(manifest.permissions.includes("nativeMessaging"));
   assert.ok(manifest.permissions.includes("alarms"));
-  assert.ok(manifest.permissions.includes("tabs"));
+  assert.ok(!manifest.permissions.includes("tabs"));
+  assert.deepEqual(manifest.host_permissions, ["*://*.youtube.com/*", "*://youtu.be/*"]);
+});
+
+test("manifest provides matching PNGs for the toolbar and store", () => {
+  for (const size of [16, 32, 48, 128]) {
+    const name = manifest.icons[size];
+    const png = fs.readFileSync(path.join(__dirname, "..", name));
+    assert.equal(png.toString("ascii", 1, 4), "PNG");
+    assert.equal(png.readUInt32BE(16), size);
+    assert.equal(png.readUInt32BE(20), size);
+    assert.equal(png[25], 6, "icons should have an alpha channel");
+    if (size < 128) assert.equal(manifest.action.default_icon[size], name);
+  }
 });
 
 test("manifest loads session policy before the content enforcer", () => {

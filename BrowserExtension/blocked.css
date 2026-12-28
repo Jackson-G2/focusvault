@@ -1,88 +1,38 @@
-* {
-  box-sizing: border-box;
-}
-
-body {
-  align-items: center;
-  background: #071B20;
-  color: #F4F0E8;
-  display: flex;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  justify-content: center;
-  margin: 0;
+.blocked {
+  display: grid;
   min-height: 100vh;
+  place-items: center;
   padding: 24px;
-}
-
-.card {
-  background: #0E2B2F;
-  border: 1px solid rgba(185, 225, 211, 0.16);
-  border-radius: 24px;
-  box-shadow: 0 24px 90px rgba(0, 0, 0, 0.45);
-  max-width: 520px;
-  padding: 52px 44px;
   text-align: center;
+  background: radial-gradient(ellipse at center, #fff 2%, #eef6ff 69%, #e3efff);
 }
-
-.mark {
-  color: #FFB86A;
-  font-size: 42px;
-  margin-bottom: 14px;
+.blocked main {
+  max-width: 600px;
 }
-
-.eyebrow {
-  color: #9DB7B1;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+.blocked .wordmark {
+  color: #175bbe;
+  margin: 2px 0 22px;
+  font-size: 22px;
 }
-
-h1 {
-  font-size: clamp(36px, 8vw, 62px);
-  letter-spacing: -0.05em;
-  line-height: 0.98;
-  margin: 20px 0;
+.blocked h1 {
+  font-size: clamp(32px, 5vw, 54px);
+  line-height: 1.05;
+  text-wrap: balance;
 }
-
-p {
-  color: #9DB7B1;
-  font-size: 16px;
-  line-height: 1.6;
+.blocked .copy {
+  margin: 18px auto 30px;
+  max-width: 420px;
+  font-size: 18px;
+  text-wrap: balance;
 }
-
-.session-status {
-  color: #9DB7B1;
-  font-size: 13px;
-  font-weight: 700;
-  min-height: 20px;
+.blocked .hint {
+  margin: 20px auto 0;
+  font-size: 14px;
+  color: #526580;
+  text-wrap: balance;
 }
-
-.session-status.success {
-  color: #A7D9B4;
+.blocked button {
+  padding: 14px 26px;
 }
-
-.session-status.warning {
-  color: #FFB86A;
-}
-
-button {
-  background: #FFB86A;
-  border: 0;
-  border-radius: 999px;
-  color: #0E2B2F;
-  cursor: pointer;
-  font-size: 15px;
-  font-weight: 700;
-  margin-top: 12px;
-  padding: 13px 20px;
-}
-
-button:hover {
-  background: #FFD39A;
-}
-
-.hint {
-  font-size: 12px;
-  margin-bottom: 0;
-  margin-top: 28px;
-}
+#session-status:empty { display: none; }
+#session-status { font-weight: 600; margin: 0 0 20px; }

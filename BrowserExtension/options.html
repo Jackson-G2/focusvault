@@ -4,23 +4,24 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Vaulty channel settings</title>
+    <link rel="icon" href="icons/vaulty-32.png">
     <link rel="stylesheet" href="ui.css">
   </head>
-  <body>
+  <body class="settings">
     <main class="options-page">
-      <p class="eyebrow">VAULTY · SETTINGS</p>
-      <h1>Fallback allowed channels</h1>
-      <p class="copy">With the native Vaulty guard installed, YouTube is fully locked except during a 45-minute password-plus-Signal-Shift session. This exact allowlist is the safer fallback when the native guard is unavailable.</p>
-      <p id="guard-status" class="message" role="status"></p>
-      <label for="channel-list">One channel per line</label>
-      <textarea id="channel-list" rows="8" spellcheck="false"></textarea>
-      <p class="format">Format: <code>Name | @handle | channel ID</code>. A handle or channel ID alone also works.</p>
+      <header><img src="icons/vaulty-48.png" width="44" height="44" alt=""><span class="wordmark">Vaulty</span></header>
+      <h1>YouTube channels</h1>
+      <p class="copy">Choose which channels you can watch in Chrome. Shorts stay blocked, even on channels you allow.</p>
+      <p id="guard-status" role="status"></p>
+      <label for="channel-list">Allowed channels</label>
+      <p class="format" id="format">Enter one @handle or channel ID per line. You can also use <code>Name | @handle | channel ID</code>.</p>
+      <textarea id="channel-list" rows="6" spellcheck="false" aria-describedby="format"></textarea>
       <div class="actions">
-        <button id="save" type="button">Save allowlist</button>
+        <button id="save" type="button">Save channels</button>
         <button id="reset" class="secondary" type="button">Reset defaults</button>
       </div>
-      <p id="message" class="message" role="status"></p>
-      <p class="fine-print">Default channels: Alex Hormozi and MoreMozi. Vault in. Get work done.</p>
+      <p id="message" role="status"></p>
+      <p class="fine-print">Chrome can sync this list across your devices. The defaults are Alex Hormozi and MoreMozi.</p>
     </main>
     <script src="policy.js"></script>
     <script src="options.js"></script>

@@ -6,10 +6,12 @@ on:
 
 jobs:
   test:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
       - name: Verify core, legacy alias, Python, browser, CLI and packaged app
         run: make verify
+      - name: Package the Chrome extension
+        run: python3 scripts/package-extension.py

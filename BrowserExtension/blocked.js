@@ -2,15 +2,14 @@
   const params = new URLSearchParams(location.search);
   const platformNames = {
     tiktok: "TikTok",
-    instagram: "Instagram Reels",
+    instagram: params.get("route") === "stories" ? "Instagram Stories" : "Instagram Reels",
     youtube: "YouTube Shorts",
     facebook: "Facebook Reels"
   };
-  const platform = platformNames[params.get("platform")];
+  const platform = Object.hasOwn(platformNames, params.get("platform")) && platformNames[params.get("platform")];
   const mode = params.get("mode");
   const isShortForm = mode === "short-form" && platform;
   const isYouTubeSession = mode === "youtube-session";
-  const eyebrow = document.getElementById("eyebrow");
   const title = document.getElementById("title");
   const copy = document.getElementById("copy");
   const hint = document.getElementById("hint");
@@ -20,22 +19,30 @@
 
   if (isShortForm) {
     document.title = `Vaulty — ${platform} blocked`;
-    eyebrow.textContent = `VAULTY · ${platform.toUpperCase()}`;
-    title.innerHTML = `${platform} is closed.<br>Vault in.`;
-    copy.textContent = `${platform} is a short-form surface. Vaulty blocked it before the content could open.`;
-    manage.textContent = "Open channel settings";
-    hint.textContent = "The short-form vault covers TikTok, Instagram Reels, YouTube Shorts, and Facebook Reels.";
+    title.textContent = `${platform} blocked`;
+    copy.textContent = {
+      instagram: "You can still open regular posts, messages and sign-in links on Instagram.",
+      facebook: "You can still open Ads Library, groups and sign-in links on Facebook.",
+      youtube: "You can watch longer videos from your allowed channels or during a Vaulty session.",
+      tiktok: "Vaulty blocks all of TikTok, including profile links and individual videos."
+    }[params.get("platform")];
+    manage.textContent = "Go back";
+    hint.textContent = "Vaulty blocks short videos in this browser.";
   } else if (isYouTubeSession) {
     document.title = "Vaulty — YouTube locked";
-    eyebrow.textContent = "VAULTY · YOUTUBE LOCKED";
-    title.innerHTML = "YouTube is locked.<br>Choose deliberately.";
-    copy.textContent = "Choose Grid Shot, Typing Sprint, or optional Signal Shift in Vaulty. Win the task, then approve a 45-minute unlock with your Mac administrator password.";
+    title.textContent = "YouTube is locked";
+    copy.textContent = "Complete a challenge in Vaulty on your Mac, then approve a 45-minute session.";
     manage.textContent = "Unlock in Vaulty";
-    hint.textContent = "Locking again never asks for a password. Choose an unlock task; administrator approval comes after you win.";
+    hint.textContent = "Shorts stay blocked throughout your session.";
     pollSession();
   }
 
   manage?.addEventListener("click", () => {
+    if (isShortForm) {
+      if (history.length > 1) history.back();
+      else location.replace("about:blank");
+      return;
+    }
     if (isYouTubeSession) {
       window.location.href = "vaulty://unlock-youtube";
       return;
@@ -58,7 +65,9 @@
         if (status.locked === false && Number(status.remainingSeconds) > 0) {
           sessionStatus.textContent = `Open for ${formatTime(status.remainingSeconds)}. Returning to YouTube…`;
           sessionStatus.className = "session-status success";
-          const target = safeReturnURL(params.get("from"));
+          const video = params.get("v");
+          const target = video && /^[\w-]{11}$/.test(video)
+            ? `https://www.youtube.com/watch?v=${video}` : "https://www.youtube.com/";
           setTimeout(() => location.replace(target), 250);
           return;
         }
@@ -68,19 +77,6 @@
         pollTimer = setTimeout(pollSession, 1000);
       }
     );
-  }
-
-  function safeReturnURL(raw) {
-    try {
-      const url = new URL(raw || "https://www.youtube.com/");
-      const host = url.hostname.toLowerCase();
-      if (host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be" || host.endsWith(".youtu.be")) {
-        return url.href;
-      }
-    } catch (_) {
-      // Use the safe default below.
-    }
-    return "https://www.youtube.com/";
   }
 
   function formatTime(rawSeconds) {

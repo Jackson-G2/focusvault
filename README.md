@@ -14,6 +14,8 @@ Vaulty is a free, open-source macOS website blocker that helps you vault in, blo
   <img src="Brand/Vaulty-Mascot-Monochrome.svg" alt="Vaulty mascot, monochrome" width="76">
 </p>
 
+**Chrome extension** · [Download the ZIP](https://github.com/Jackson-G2/focusvault/releases/download/chrome-v0.14.0/vaulty-chrome-0.14.0.zip) · [Install and configure](BrowserExtension/README.md) · [Privacy](BrowserExtension/PRIVACY.md)
+
 **Meet Vaulty in 30 seconds.** It puts distracting sites in a vault while you work. Set a task, start the clock, and the vault locks. When the task is done, a quick unlock game opens the vault for a 45-minute break — no subscription, no account, no tracking.
 
 | | |
@@ -41,7 +43,7 @@ Then write a short intention, set your task estimate, and hit the task clock. Th
 
 1. **Open Vaulty** — `make app && open dist/Vaulty.app`. No installer, no account, nothing sent anywhere.
 2. **Write a one-line intention and set your estimate**, then start the Task clock. The first YouTube action installs a small local guard and asks for **one** administrator password — after that, `Lock now` never asks again. (Each unlock still requests a fresh approval; that's deliberate.)
-3. **Optionally add the browser companion** (Chrome, Edge, Brave) with the Channel Vault button. It filters Reels and Shorts by URL path. Without it, the hosts-level vault still covers every browser.
+3. **Add the [Chrome extension](BrowserExtension/README.md)** to filter Reels, Stories and Shorts. Without the Mac helper, YouTube is limited to the channels you choose. The Mac hosts file can still block a whole site.
 4. **Optional extras work with no setup** — the sleep calculator and unlock games run immediately. The GPT usage card wants Python 3 and a signed-in Codex CLI; `Learn next` only runs when you click it.
 
 That's the entire setup. Everything below is the detailed reference.
@@ -108,7 +110,7 @@ node BrowserExtension/tests/short-form.test.js
 node BrowserExtension/tests/session-policy.test.js
 ```
 
-The extension suites cover official YouTube channel identities, owner checks, feed blocking, malformed configuration, 12 short-form cases, and nine timed-session/native-bridge cases including exact expiry and the pinned extension identity.
+The extension suites cover official YouTube channel identities, owner checks, feed blocking, malformed configuration, short-form and work links, and timed-session/native-bridge cases including exact expiry and the pinned extension identity.
 
 Build the release binary:
 

@@ -79,7 +79,7 @@ class Element {
   setAttribute(name, value) { this.writes++; this.attributes.set(name, value); }
   removeAttribute(name) { this.writes++; this.attributes.delete(name); }
 }
-function content() {
+function content(href = "https://example.org/") {
   const timer = timers();
   const root = new Element();
   const click = event();
@@ -96,7 +96,7 @@ function content() {
     storage: { sync: { get(defaults, fn) { fn(defaults); } }, onChanged: event() } };
   class Observer { constructor(fn) { mutations = fn; } observe() {} }
   runSource("content.js", { chrome, document, window: { addEventListener(name, fn) { navigation.set(name, fn); } },
-    location: { href: "https://example.org/", replace(url) { redirects.push(url); } },
+    location: { href, replace(url) { redirects.push(url); }, assign(url) { redirects.push(url); } },
     VaultyPolicy: require("../policy.js"), VaultySessionPolicy: require("../session-policy.js"),
     MutationObserver: Observer, URL, URLSearchParams, Date, setTimeout: timer.set, clearTimeout: timer.clear });
   return { root, timer, redirects, click, navigation, fullScans: () => fullScans, mutate: records => mutations(records) };
