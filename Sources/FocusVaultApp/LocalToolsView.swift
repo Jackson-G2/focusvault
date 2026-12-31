@@ -41,9 +41,6 @@ struct LocalToolsWidget: View {
 
                 CaffeinateControl(controller: manager.caffeinate)
                 Divider().overlay(Tideglass.line)
-                DictationControl(controller: manager.dictation)
-                Divider().overlay(Tideglass.line)
-
 
                 if manager.tools.isEmpty {
                     Text("Add a command, local link, and expected port.")

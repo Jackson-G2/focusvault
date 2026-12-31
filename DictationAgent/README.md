@@ -1,46 +1,33 @@
-# Vaulty local dictation runtime
+# Vaulty dictation worker
 
-The native app launches the **existing external interpreter**, without a shell:
+The packaged macOS app starts the following interpreter and bundled entry point directly.
 
-```text
-~/miniconda3/envs/mega-asr/bin/python -u <bundle>/DictationAgent/service.py
-```
+~~~text
+~/.local/share/whisperflow-cohere/bin/python -u <app>/Contents/Resources/DictationAgent/service.py
+~~~
 
-No arguments are required. `--state-dir PATH` overrides the lock directory for isolated tests. Default: `~/Library/Application Support/Vaulty/Dictation/runtime.lock`. Nonblocking `fcntl.flock` excludes a second Vaulty dictation child, closes on exit, and never deletes the lock inode or kills unrelated processes. This does not control or interrupt standalone WhisperFlow; avoid enabling both hotkey listeners together during normal use.
+## Prerequisites
 
-## External prerequisites
+Both engines use numpy, sounddevice/PortAudio, scipy, pynput and PyObjC (Quartz, AppKit and ApplicationServices). Local transcription also needs Apple Silicon, mlx-audio and the cached nativ-community/cohere-transcribe-2.0-4bit model. API transcription uses requests. The worker forces Hugging Face offline mode and never downloads weights during use.
 
-- macOS on Apple Silicon; a working `mega-asr` conda interpreter with `numpy`, `sounddevice`/PortAudio, `pynput`, PyObjC Quartz/ApplicationServices, `mlx_qwen3_asr`, and `scipy` for native-rate resampling.
-- `Qwen/Qwen3-ASR-1.7B` weights and tokenizer **already in that interpreter/user's Hugging Face cache**. The service enforces `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, and disables Hub telemetry before dependency/model imports. It does not install dependencies or download models.
-- Accessibility/Input Monitoring permissions for the actual host/interpreter and microphone permission. Trust is checked without prompting. An enabled real event tap plus completed `Session` construction are required before `ready`. Microphone opening is deferred to the first hold, so an idle `ready` is not a microphone-permission probe.
-- macOS Fn shortcut preferences must not conflict. This service does not alter system preferences or request credentials.
+Grant microphone and Accessibility permissions to the host as directed by macOS. Only one Vaulty worker can acquire the runtime lock in the user's Library/Application Support/Vaulty/Dictation folder. The optional --state-dir argument supplies an isolated lock directory for tests.
 
-`whisperflow.py` adapts the local WhisperFlow worker for bounded queues/capture, status callbacks, privacy, and cleanup. The build bundles `vocabulary.json` by default; keep a personal dictionary in the ignored `vocabulary.local.json` for local builds only. Hold physical Fn to record; release queues transcription and Cmd+V paste; Esc cancels that hold until a fresh release/press. Navigation keys carrying the Fn flag do not activate dictation. Clipboard contents are necessarily replaced when pasting.
+## Capture and delivery
 
-## Protocol
+The native app sends `start`, `finish` or `cancel` commands, one per line on stdin. Local mode also accepts `pad-start`, `pad-finish` and `pad-cancel` for the editable draft. The bar, pad and physical Fn key share one serial capture queue. One input cannot finish another's recording. Pad cancellation is owner-specific; Escape cancels any recording. The listener repairs disabled event taps and discards interrupted holds after wake. Recording is capped at 180 seconds. The inference queue holds up to three waiting recordings.
 
-Only JSONL status is written to stdout. Every event has exactly:
+Inference and model construction share one inference thread. The selected backend reads a temporary mono WAV at 16 kHz. The local backend retries a Metal out-of-memory error once using the CPU. Personal dictionary replacements take effect on the next dictation. Bar and Fn results are returned to the native app and copied for insertion. A change of foreground application leaves the result on the clipboard. Pad recordings and results carry `pad: true` on the private pipe and bypass clipboard and paste entirely.
 
-```json
-{"state":"ready","message":"Hold Fn to dictate"}
-```
+## Standalone meter
 
-A heartbeat adds only `"heartbeat":true`, every five seconds, repeating the **current** state/message. State values: `starting`, `ready`, `recording`, `transcribing`, `recovering`, `failed`. No timestamps, transcript fields, or `off` event. `message` is always a short fixed string, never raw exception text.
+Vaulty's own worker already sends measured levels on its status pipe. For a separate local WhisperFlow listener, `standalone-meter.patch` targets the matching Cohere `whisperflow.py` in `~/.local/share/whisperflow`, **not** the bundled script. Installing Vaulty alone does not change that listener. Back up the standalone script and check patch compatibility before opting in. Copy `voice_meter.py` alongside the standalone script, apply the patch there and restart that listener and Vaulty. Do not enable a second Fn owner.
 
-State is aggregated across model/hook readiness, active recording, outstanding transcription jobs, recovery, and latched operation failures. Completing one inference cannot report `ready` over another recording or queued inference. Hook recovery emits `recovering`, resets stale Fn, rearms the tap, and cancels interrupted audio on the audio worker before reporting healthy hook readiness. Failed hook rearming never reports `ready`. Mic/inference failures stay visible until a fresh hold; workers remain available to retry. Startup/import/trust/listener death errors emit `failed` and exit nonzero. A standalone model-load failure remains `failed` but allows a later hold to retry through the same inference worker.
+Vaulty opens `.vaulty-levels` (a 0600 named pipe in the private 0700 standalone directory). The listener writes one byte per 50 ms block without blocking: `1` is silence, `255` is full scale, and `0` ends capture. The pipe stores no audio, words or history. If Vaulty is closed, dictation continues without the meter. Older listeners can still show recording status via Core Audio.
 
-The native supervisor owns heartbeat/stall deadlines, bounded restarts and UI. The child has one one-second listener health poll and one five-second heartbeat/parent-liveness check. A changed parent PID exits immediately (including blocked native workers), preventing orphan dictation after the GUI quits. SIGTERM/SIGINT stop the loop; process exit releases native resources and the lock. There is no autonomous restart loop or process scanning/killing here.
+## IPC and storage
 
-## Execution and privacy
+The native process owns the worker and consumes its private JSONL stdout stream. Status frames contain state and a short message. Heartbeats repeat status every five seconds. Actionable setup failures can include requiresAction. Separate frames carry microphone level during capture or the finished transcript and duration. The native app owns history retention. Only the private pipe receives transcripts. Third-party library output and native diagnostics are redirected to the null device.
 
-All microphone discovery/open/start/stop/close operations run on one serial audio worker. Model construction and all inference/paste jobs run on one separate serial inference worker, preserving MLX thread affinity. Audio queue: 16 control jobs; transcription queue: 3 waiting recordings. Capture is capped at 180 seconds per recording. Overflow/capture errors emit `failed`, not unbounded buffering.
+Temporary WAVs are deleted on completion and handled exceptions. Abrupt process termination during transcription can leave a file in the OS temporary directory. The worker exits if its parent disappears. The native supervisor bounds status framing, checks heartbeat and stall deadlines, and backs off before restarting an unexpectedly failed child.
 
-No transcript/history/log files are created. Transcript text exists only in inference memory and the clipboard/paste path. Temporary WAVs are deleted on normal completion and exceptions; abrupt process/OS termination during inference can leave a temporary WAV in the OS scratch directory. Both Python and native dependency stdout/stderr are redirected to `/dev/null`; the JSONL writer uses a separate descriptor. Errors are deliberately sanitized. `pbcopy` uses a fixed absolute executable, no shell, and a bounded timeout. Temporary audio is not stored in the state directory; its only persistent artifact is `runtime.lock`.
-
-## Hardware-free verification
-
-```sh
-python3 -B scripts/test_dictation_agent.py
-```
-
-Tests use stdlib `unittest` mocks and isolated subprocess fixtures. They never create a real hotkey, mic, model session, clipboard write or paste. They cover protocol/privacy, parent death, lock exclusion/release, status overlap, Fn/Esc transitions, wake recovery, capture bounds, serial worker ordering, model/inference thread affinity, WAV cleanup, failures/retry, and paste contracts. These tests do not establish real microphone, physical-key, paste-permission, or lid-close/wake behavior. No app build/install or live hotkey test is needed to run them.
+See [Speech to Text](../DICTATION.md) for user controls and verification.

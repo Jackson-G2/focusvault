@@ -5,8 +5,8 @@ import Foundation
 /// Main-queue UI facade. Lifecycle, ownership, status and updates live in
 /// same-target extensions; only their shared immutable dependencies are internal.
 final class LocalToolsManager: ObservableObject {
+    lazy var dictation = DictationController()
     let caffeinate = CaffeinateController()
-    let dictation = DictationController()
     @Published private(set) var tools: [LocalToolRuntime]
     @Published var isPresentingManager = false
     @Published var isPresentingAddTool = false

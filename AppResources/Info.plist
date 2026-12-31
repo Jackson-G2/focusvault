@@ -39,7 +39,7 @@
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Vaulty uses your microphone for local, hold-Fn dictation. Audio is processed on this Mac.</string>
+    <string>Vaulty records while you dictate. Choose on-device transcription or send the recording to your selected API provider.</string>
 
 </dict>
 </plist>

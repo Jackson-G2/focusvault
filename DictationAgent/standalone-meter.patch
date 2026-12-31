@@ -1,0 +1,86 @@
+--- a/whisperflow.py
++++ b/whisperflow.py
+@@ -21,4 +21,5 @@
+ import numpy as np
+ import sounddevice as sd
++from voice_meter import StandaloneMeter
+ from pynput import keyboard
+ from Quartz import (
+@@ -144,4 +145,5 @@
+
+ MIC_DEVICE = find_mic()
++voice_meter = StandaloneMeter(os.path.dirname(__file__))
+
+
+@@ -150,4 +152,5 @@
+     if is_recording:
+         audio_buffer.append(indata.copy())
++        voice_meter.update(indata)
+
+
+@@ -164,4 +167,5 @@
+
+     try:
++        voice_meter.start()
+         # Query device native sample rate
+         dev_info = sd.query_devices(MIC_DEVICE, "input")
+@@ -175,5 +179,5 @@
+             dtype="int16",
+             callback=audio_callback,
+-            blocksize=int(native_rate * 0.1),  # 100ms blocks
++            blocksize=int(native_rate * 0.05),  # One level sample every 50 ms.
+             device=MIC_DEVICE,
+         )
+@@ -182,4 +186,5 @@
+     except Exception as e:
+         is_recording = False
++        voice_meter.stop()
+         if stream is not None:
+             stream.close()
+@@ -197,12 +202,5 @@
+         return
+
+-    is_recording = False
+-    if stream:
+-        stopped_stream = stream
+-        stream = None
+-        try:
+-            stopped_stream.stop()
+-        finally:
+-            stopped_stream.close()
++    finish_input()
+
+     chunks = audio_buffer
+@@ -305,17 +303,23 @@
+
+
++def finish_input():
++    global is_recording, stream
++    is_recording = False
++    try:
++        if stream:
++            stopped_stream, stream = stream, None
++            try:
++                stopped_stream.stop()
++            finally:
++                stopped_stream.close()
++    finally:
++        voice_meter.stop()
++
++
+ def cancel_recording():
+     """Cancel current recording without transcribing."""
+-    global is_recording, stream
+     if not is_recording:
+         return
+-    is_recording = False
+-    if stream:
+-        stopped_stream = stream
+-        stream = None
+-        try:
+-            stopped_stream.stop()
+-        finally:
+-            stopped_stream.close()
++    finish_input()
+     audio_buffer.clear()
+     print("  ✕ Cancelled.")

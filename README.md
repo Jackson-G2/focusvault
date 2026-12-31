@@ -50,6 +50,10 @@ That's the entire setup. Everything below is the detailed reference.
 
 It keeps the original YouTube blocker and adds a separate short-form vault. Each feature writes its own clearly marked, reversible section to `/etc/hosts`; the short-form vault covers TikTok, Instagram, YouTube, and Facebook hostnames, while the browser companion adds path-level protection for Reels and Shorts. Vaulty is intentionally transparent rather than pretending to be impossible to bypass: a determined administrator can remove the block, use a VPN or secure DNS, or switch devices.
 
+## Speech to Text
+
+Hold **Fn** in any app and release to paste. Vaulty’s **Speech to Text** tab shows searchable local history, your dictionary and dictation settings. Once enabled, WhisperFlow starts with Vaulty. [Setup and controls](DICTATION.md)
+
 ## Subscription usage and Momentum
 
 The GPT usage dashboard card shows the signed-in ChatGPT/Codex account's weekly allowance remaining, its next automatic refresh, and the exact expiry of available saved Full resets. All reset dates are displayed in Brisbane time (AEST). The card refreshes every five minutes while the dashboard is open; its refresh button fetches immediately. If a refresh fails, the card labels its last successful result rather than presenting it as current. Unknown weekly limits or expiry details are shown as unavailable.

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Vaulty's local-only dictation child. stdout is a private JSONL status channel."""
+"""Vaulty's dictation child. stdout is a private JSONL status channel."""
 import argparse
+from collections import deque
 import fcntl
 import json
 import os
@@ -9,6 +10,8 @@ import signal
 import sys
 import threading
 import time
+
+from transcription_api import MODELS as API_MODELS
 
 DEFAULT_STATE_DIR = Path.home() / "Library/Application Support/Vaulty/Dictation"
 
@@ -22,19 +25,51 @@ class Status:
         self.model_ready = False
         self.hook_ready = False
         self.recording = False
+        self.pad_recording = False
         self.pending = 0
         self.recovering = False
         self.failure = None
         self.failure_event = None
-        self.current = ("starting", "Loading local dictation")
+        self.local = os.environ.get("VAULTY_DICTATION_MODEL") not in API_MODELS
+        self.fn = os.environ.get("VAULTY_DICTATION_SHORTCUT", "fn") == "fn"
+        self.meter_active = threading.Event()
+        self.levels = deque(maxlen=1)
+        self.notice = None
+        self.current = ("starting", "Preparing dictation")
         self._write()
 
     def _write(self, heartbeat=False):
         event = {"state": self.current[0], "message": self.current[1]}
+        if self.current[0] == "recording" and self.pad_recording:
+            event["pad"] = True
         if heartbeat:
             event["heartbeat"] = True
-        self.output.write(json.dumps(event, separators=(",", ":")) + "\n")
-        self.output.flush()
+        if self.current[0] == "failed" and self.failure_event in ("hook_error", "model_error", "api_key_error", "mic_error"):
+            event["requiresAction"] = True
+        self.send(event)
+
+    def send(self, event):
+        with self.lock:
+            self.output.write(json.dumps(event, separators=(",", ":"), ensure_ascii=False) + "\n")
+            self.output.flush()
+
+    def result(self, text, seconds, pad=False):
+        event = {"transcript": text, "seconds": seconds}
+        if pad:
+            event["pad"] = True
+        self.send(event)
+
+    def update_level(self, value):
+        # Don't wait for the output pipe on the microphone callback thread.
+        self.levels.append(value)
+
+    def meters(self, stopped):
+        while not stopped.is_set():
+            self.meter_active.wait()
+            with self.lock:
+                if self.recording and self.levels:
+                    self.send({"level": self.levels.pop()})
+            stopped.wait(0.05)
 
     def heartbeat(self):
         with self.lock:
@@ -52,13 +87,13 @@ class Status:
         elif self.recovering:
             state = ("recovering", "Rearming keyboard hook")
         elif not self.model_ready or not self.hook_ready:
-            state = ("starting", "Loading local dictation")
+            state = ("starting", "Preparing dictation")
         elif self.recording:
-            state = ("recording", "Release Fn to transcribe; Esc cancels")
+            state = ("recording", "Listening · Esc to cancel")
         elif self.pending:
-            state = ("transcribing", "Transcribing locally")
+            state = ("transcribing", "Transcribing on this Mac" if self.local else "Transcribing with OpenAI")
         else:
-            state = ("ready", "Hold Fn to dictate")
+            state = ("ready", self.notice or ("Hold Fn in any app" if self.fn else "Use the floating bar in other apps."))
         if state != self.current:
             self.current = state
             self._write()
@@ -79,8 +114,11 @@ class Status:
                 if self.failure_event == "hook_error":
                     self.failure = None
                     self.failure_event = None
-            elif event == "recording":
+            elif event in ("recording", "pad_recording"):
                 self.recording = True
+                self.pad_recording = event == "pad_recording"
+                self.notice = None
+                self.levels.clear()
                 # Only a fresh hold clears a recoverable operation failure.
                 if self.hook_ready:
                     self.failure = None
@@ -92,15 +130,21 @@ class Status:
                 self.pending += 1
             elif event in ("transcription_done", "transcription_dropped"):
                 self.pending = max(0, self.pending - 1)
+            elif event == "copied":
+                self.notice = "App changed. Your transcript is on the clipboard."
+            elif event in ("api_error", "api_limit_error"):
+                self.notice = ("OpenAI request failed. Check your connection and try again." if event == "api_error"
+                               else "OpenAI rate or billing limit reached. Check your API account.")
             elif event.endswith("_error"):
                 messages = {
+                    "api_key_error": "OpenAI rejected the API key. Update it in Speech to Text.",
                     "model_error": "Local model failed to load; check cached model",
-                    "mic_error": "Microphone unavailable; check permission and try Fn again",
+                    "mic_error": "Microphone unavailable. Check microphone access and try again.",
                     "capture_error": "Audio capture failed or exceeded three minutes",
-                    "inference_error": "Transcription or paste failed; try Fn again",
+                    "inference_error": "Transcription or insertion failed. Try again.",
                     "hook_error": "Keyboard hook unavailable; check Accessibility permission",
-                    "queue_error": "Dictation busy; release Fn and try again",
-                    "operation_error": "Audio operation failed; try Fn again",
+                    "queue_error": "Dictation is busy. Try again in a moment.",
+                    "operation_error": "Audio operation failed. Try again.",
                 }
                 self.failure = messages.get(event, "Dictation operation failed")
                 self.failure_event = event
@@ -111,7 +155,26 @@ class Status:
                 if event == "hook_error":
                     self.hook_ready = False
                     self.recovering = False
+            if self.recording:
+                self.meter_active.set()
+            else:
+                self.meter_active.clear()
             self._refresh()
+
+
+def read_commands(runtime, source):
+    commands = {"start": (runtime.start_recording, ("bar",)),
+                "finish": (runtime.stop_recording_and_transcribe, ("bar",)),
+                "cancel": (runtime.cancel_recording, ())}
+    if runtime.SELECTED_MODEL == runtime.ASR_MODEL:
+        commands.update({"pad-start": (runtime.start_recording, ("pad",)),
+                         "pad-finish": (runtime.stop_recording_and_transcribe, ("pad",)),
+                         "pad-cancel": (runtime.cancel_recording, ("pad",))})
+    for line in source:
+        command = commands.get(line.strip())
+        if command:
+            function, args = command
+            runtime.enqueue(runtime.audio_jobs, function, *args)
 
 
 class RuntimeLock:
@@ -171,7 +234,11 @@ def run_runtime(status, stopped):
         status.notify("hook_error")
         return 1
     import whisperflow as runtime
+    from AppKit import NSWorkspace
+    runtime.active_app = lambda: NSWorkspace.sharedWorkspace().frontmostApplication().processIdentifier()
     runtime.notify = status.notify
+    runtime.result_ready = status.result
+    runtime.meter = status.update_level
     runtime.enqueue(runtime.transcription_jobs, runtime.load_model)
     for jobs in (runtime.audio_jobs, runtime.transcription_jobs):
         threading.Thread(target=runtime.run_jobs, args=(jobs,), daemon=True).start()
@@ -191,6 +258,8 @@ def run_runtime(status, stopped):
             status.notify("hook_error")
             return 1
         status.notify("hook_ready")
+        threading.Thread(target=read_commands, args=(runtime, sys.stdin), daemon=True).start()
+        threading.Thread(target=status.meters, args=(stopped,), daemon=True).start()
         while not stopped.wait(1):
             if not listener.is_alive() or not AXIsProcessTrusted():
                 status.notify("hook_error")

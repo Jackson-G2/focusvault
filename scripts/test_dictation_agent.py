@@ -17,6 +17,7 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 AGENT = ROOT / "DictationAgent"
+sys.path.insert(0, str(AGENT))
 
 
 def load(name, path):
@@ -27,6 +28,35 @@ def load(name, path):
 
 
 service = load("dictation_service", AGENT / "service.py")
+voice_meter = load("voice_meter", AGENT / "voice_meter.py")
+
+
+class MeterTests(unittest.TestCase):
+    def test_standalone_silence_peak_and_release_are_distinct(self):
+        with tempfile.TemporaryDirectory() as directory:
+            meter = voice_meter.StandaloneMeter(directory)
+            os.mkfifo(meter.path, 0o600)
+            meter.start()
+            self.assertIsNone(meter.fd)  # Vaulty is closed; capture must not block.
+            reader = os.open(meter.path, os.O_RDONLY | os.O_NONBLOCK)
+            self.addCleanup(os.close, reader)
+            meter.start()
+            block = Mock()
+            for low, high in [(0, 0), (-4000, 100), (-32768, 2)]:
+                block.min.return_value, block.max.return_value = low, high
+                meter.update(block)
+            meter.stop()
+            self.assertEqual(os.read(reader, 32), bytes([1, 1, 128, 255, 0]))
+            self.assertIsNone(meter.fd)
+
+    def test_standalone_meter_does_not_write_to_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            meter = voice_meter.StandaloneMeter(directory)
+            meter.path.write_bytes(b"untouched")
+            meter.start()
+            meter.stop()
+            self.assertIsNone(meter.fd)
+            self.assertEqual(meter.path.read_bytes(), b"untouched")
 
 
 class FakeListener:
@@ -65,6 +95,16 @@ class StateTests(unittest.TestCase):
 
     def state(self):
         return self.status.current[0]
+
+    def test_worker_does_not_repeat_a_stale_peak(self):
+        self.ready()
+        self.status.notify("recording")
+        self.status.update_level(0.7)
+        stopped = Mock()
+        stopped.is_set.side_effect = [False, False, True]
+        self.status.meters(stopped)
+        frames = [json.loads(line) for line in self.out.getvalue().splitlines()]
+        self.assertEqual([frame for frame in frames if "level" in frame], [{"level": 0.7}])
 
     def test_readiness_requires_model_and_hook(self):
         self.status.notify("hook_ready")
@@ -196,7 +236,12 @@ class VendorTests(unittest.TestCase):
         r.sd.InputStream.side_effect = [first, second]
         r.start_recording()
         chunk = Mock()
+        chunk.min.return_value = -2000
+        chunk.max.return_value = 4000
+        levels = []
+        r.meter = levels.append
         r.audio_callback(chunk, 1600, None, False)
+        self.assertEqual(levels, [0.5])
         chunks = r.audio_buffer
         r.stop_recording_and_transcribe()
         r.start_recording()
@@ -210,6 +255,80 @@ class VendorTests(unittest.TestCase):
         self.assertEqual(self.events, ["recording", "transcription_queued", "recording"])
         r.cancel_recording()
         second.close.assert_called_once()
+
+    def test_bar_release_cannot_stop_key_and_key_cannot_stop_bar(self):
+        r = self.runtime
+        r.sd.query_devices.side_effect = lambda *args: {"default_samplerate": 16000} if args else []
+        service.read_commands(r, io.StringIO("unexpected\nstart\n"))
+        self.drain_audio()
+        self.assertTrue(r.is_recording)
+        r.stop_recording_and_transcribe("key")
+        self.assertTrue(r.is_recording)
+        service.read_commands(r, io.StringIO("finish\n"))
+        self.drain_audio()
+        self.assertFalse(r.is_recording)
+        r.USE_FN = False
+        r.on_darwin_event(r.kCGEventFlagsChanged, {"key": 63, "flags": r.kCGEventFlagMaskSecondaryFn})
+        self.assertTrue(r.audio_jobs.empty())
+
+    def test_pad_delivers_only_to_editor_even_with_a_new_capture(self):
+        r = self.runtime
+        out = io.StringIO()
+        status = service.Status(out)
+        status.notify("model_ready")
+        status.notify("hook_ready")
+        model = Mock()
+        model.generate.return_value.text = "Local draft."
+        runtime = patch.multiple(r, notify=status.notify, result_ready=status.result, model=model, type_text=Mock())
+        runtime.start()
+        self.addCleanup(runtime.stop)
+        r.np.concatenate.return_value.flatten.return_value = memoryview(bytes(32000)).cast("h")
+        r.sd.query_devices.side_effect = lambda *args: {"default_samplerate": 16000} if args else []
+        service.read_commands(r, io.StringIO("pad-start\nfinish\n"))
+        self.drain_audio()
+        status.heartbeat()
+        self.assertTrue(json.loads(out.getvalue().splitlines()[-1])["pad"])
+        r.audio_buffer.append(Mock())
+        service.read_commands(r, io.StringIO("pad-finish\nstart\npad-cancel\n"))
+        self.drain_audio()
+        self.assertTrue(r.is_recording and r.recording_owner == "bar")
+        self.assertNotIn("pad", json.loads(out.getvalue().splitlines()[-1]))
+        function, args = r.transcription_jobs.get_nowait()
+        function(*args)
+        self.assertEqual(json.loads(out.getvalue().splitlines()[-1]),
+                         {"pad": True, "transcript": "Local draft.", "seconds": 1.0})
+        r.type_text.assert_not_called()
+        self.assertFalse(Path(model.generate.call_args.args[0]).exists())
+
+    def test_pad_cancel_discards_audio_and_api_mode_ignores_pad_commands(self):
+        r = self.runtime
+        r.sd.query_devices.side_effect = lambda *args: {"default_samplerate": 16000} if args else []
+        service.read_commands(r, io.StringIO("pad-start\npad-cancel\n"))
+        self.drain_audio()
+        self.assertEqual(self.events, ["pad_recording", "recording_stopped"])
+        self.assertTrue(r.transcription_jobs.empty())
+        with patch.object(r, "SELECTED_MODEL", "gpt-transcribe"):
+            service.read_commands(r, io.StringIO("pad-start\npad-finish\n"))
+        self.assertTrue(r.audio_jobs.empty())
+
+    def test_api_result_is_recoverable_when_target_app_changed(self):
+        r = self.runtime
+        r.SELECTED_MODEL = "gpt-transcribe"
+        r.load_model = Mock(side_effect=AssertionError("API mode loaded local weights"))
+        r.api_transcribe = Mock(return_value="my signature")
+        r.copy_text, r.result_ready = Mock(), Mock()
+        r.active_app = lambda: 123
+        r.np.concatenate.return_value.flatten.return_value = memoryview(bytes(32000)).cast("h")
+        with tempfile.TemporaryDirectory() as directory:
+            dictionary = Path(directory) / "dictionary.json"
+            dictionary.write_text(json.dumps({"my signature": "From Vaulty"}))
+            with patch.dict(os.environ, {"VAULTY_DICTATION_DICTIONARY": str(dictionary)}):
+                r.transcribe_audio([Mock()], 16000, 456)
+        self.assertEqual(self.events, ["copied", "transcription_done"])
+        r.keyboard.Controller.return_value.press.assert_not_called()
+        r.copy_text.assert_called_once_with("From Vaulty")
+        r.result_ready.assert_called_once_with("From Vaulty", 1.0)
+        self.assertFalse(Path(r.api_transcribe.call_args.args[0]).exists())
 
     def test_mic_error_is_visible_and_next_hold_can_retry(self):
         r = self.runtime
@@ -269,9 +388,9 @@ class VendorTests(unittest.TestCase):
         r = self.runtime
         threads = []
         wavs = []
-        def session(**kwargs):
+        def session(model_id):
             threads.append(threading.get_ident())
-            return types.SimpleNamespace(transcribe=transcribe)
+            return types.SimpleNamespace(generate=transcribe)
         def transcribe(path, **kwargs):
             threads.append(threading.get_ident())
             wavs.append(path)
@@ -279,7 +398,7 @@ class VendorTests(unittest.TestCase):
             if len(wavs) == 1:
                 raise RuntimeError("SECRET TRANSCRIPT")
             return types.SimpleNamespace(text="SECRET TRANSCRIPT")
-        r.np.concatenate.return_value.flatten.return_value.tobytes.return_value = b"\0\0" * 4
+        r.np.concatenate.return_value.flatten.return_value = memoryview(b"\0\0" * 4).cast("h")
         r.type_text = Mock()
         def stop():
             raise SystemExit
@@ -289,7 +408,7 @@ class VendorTests(unittest.TestCase):
         jobs.put((r.transcribe_audio, ([Mock()], 16000)))
         jobs.put((stop, ()))
         captured = io.StringIO()
-        with patch.dict(sys.modules, {"mlx_qwen3_asr": types.SimpleNamespace(Session=session)}), contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):
+        with patch.dict(sys.modules, {"mlx_audio.stt": types.SimpleNamespace(load=session)}), contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):
             worker = threading.Thread(target=r.run_jobs, args=(jobs,))
             worker.start()
             worker.join(3)
@@ -302,7 +421,7 @@ class VendorTests(unittest.TestCase):
         self.assertIn("model_ready", self.events)
         self.assertIn("inference_error", self.events)
         self.assertEqual(self.events.count("transcription_done"), 2)
-        r.type_text.assert_called_once_with("SECRET TRANSCRIPT")
+        r.type_text.assert_called_once_with("SECRET TRANSCRIPT", None)
 
     def test_worker_reports_error_and_continues(self):
         r = self.runtime
@@ -328,6 +447,29 @@ class VendorTests(unittest.TestCase):
                 r.type_text("private dictated text")
         copy.assert_called_once_with(["/usr/bin/pbcopy"], input=b"private dictated text", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=5)
         controller.release.assert_called_once_with("cmd")
+
+
+class APITests(unittest.TestCase):
+    def test_request_and_sanitized_failures(self):
+        import transcription_api as api
+        from unittest.mock import MagicMock
+        http = MagicMock()
+        http.RequestException = OSError
+        response = http.post.return_value.__enter__.return_value
+        with tempfile.NamedTemporaryFile() as audio, patch.dict(sys.modules, {"requests": http}), patch.dict(os.environ, {"VAULTY_DICTATION_KEY": "fixture-key"}):
+            response.status_code = 200
+            response.json.return_value = {"text": "fixture"}
+            self.assertEqual(api.transcribe(audio.name, api.MODELS[0]), "fixture")
+            args, kwargs = http.post.call_args
+            self.assertEqual(args, ("https://api.openai.com/v1/audio/transcriptions",))
+            self.assertEqual(kwargs["data"]["model"], api.MODELS[0])
+            self.assertEqual(kwargs["headers"]["Authorization"], "Bearer fixture-key")
+            self.assertIn("file", kwargs["files"])
+            self.assertFalse(kwargs["allow_redirects"])
+            for code, message in ((401, "api_key_error"), (429, "api_limit_error"), (500, "api_error")):
+                response.status_code = code
+                with self.assertRaisesRegex(api.APIError, message):
+                    api.transcribe(audio.name, api.MODELS[1])
 
 
 class ProcessTests(unittest.TestCase):
@@ -384,7 +526,8 @@ class ProcessTests(unittest.TestCase):
             RecoveringKeyboardListener=Mock(return_value=listener),
             on_press=Mock(), on_darwin_event=Mock(),
             CGEventTapIsEnabled=Mock(return_value=False))
-        modules = {"ApplicationServices": types.SimpleNamespace(AXIsProcessTrusted=lambda: True),
+        modules = {"AppKit": types.SimpleNamespace(NSWorkspace=Mock()),
+                   "ApplicationServices": types.SimpleNamespace(AXIsProcessTrusted=lambda: True),
                    "whisperflow": runtime}
         with patch.dict(sys.modules, modules), patch.dict(os.environ, {}, clear=False), patch.object(service.threading, "Thread"):
             self.assertEqual(service.run_runtime(status, threading.Event()), 1)

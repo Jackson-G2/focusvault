@@ -232,6 +232,10 @@ enum MomentumChatSelfTest {
             window.contentView = hosting; window.isReleasedWhenClosed = false; window.makeKeyAndOrderFront(nil)
             defer { window.close() }
             _ = VaultyAppInteractionSelfTest.waitUntil(timeout: 0.3) { false }
+            try check(press("speech-tab", root: hosting), "Speech to Text tab did not press")
+            try check(VaultyAppInteractionSelfTest.waitUntil(timeout: 3) {
+                find(identifier: "dictation-toggle", root: hosting) != nil
+            }, "Speech to Text controls did not appear")
             try check(press("open-momentum", root: hosting), "top-level Momentum tab did not press")
             print("CHAT_UI: pressed tab")
             guard VaultyAppInteractionSelfTest.waitUntil(timeout: 3, condition: { find(identifier: "momentum-chat-send", root: hosting) != nil }) else {

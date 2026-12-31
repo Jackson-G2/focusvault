@@ -1,55 +1,36 @@
-# Local dictation in Vaulty
+# Speech to Text in Vaulty
 
-The Tools card owns an optional local Qwen/Qwen3-ASR-1.7B worker. Start loads the
-model; hold Fn to record, release to transcribe/paste, and Esc cancels. Stop
-releases the worker/model. It is off by default and remembers an explicit Start
-or Stop across Vaulty launches. It does not install a login agent.
+Open **Speech to Text** for searchable history and your dictionary. To dictate, stay in the app where you are writing. **Hold Fn** to record, release to transcribe and paste, or press **Esc** to cancel. If you switch apps before insertion, the result stays on the clipboard instead of being pasted into the new app.
 
-## Ownership and dependencies
+- **Enable dictation** once. Vaulty restores the selected engine and shortcut when it opens. With the local engine the model stays loaded, but the microphone is idle between holds. Turning dictation off also disables automatic start.
+- In Fn mode the indicator appears above the Dock on the display containing most of the front window. If the window can’t be located it follows the pointer. While recording, each new microphone peak enters on the right. Silence settles to dots. Hover and click the gear for **Dictation settings**. Release Fn or press Esc to hide the indicator. Reduce Motion disables scrolling.
+- **Standalone running** means the separate WhisperFlow process handles Fn and its own history. Stop it before enabling Vaulty’s Fn listener. The [optional standalone meter](DictationAgent/README.md#standalone-meter) sends levels directly from that existing capture. Without it, macOS 14.2 or newer can report recording activity only: the indicator stays flat instead of simulating speech.
 
-The packaged app resolves `Contents/Resources/DictationAgent/service.py`, never a
-source-tree fallback. This Mac's existing `~/miniconda3/envs/mega-asr/bin/python`
-and downloaded model cache are required. No dependencies or model weights are
-downloaded automatically (`HF_HUB_OFFLINE=1`). This is a local integration, not a
-self-contained Python/MLX distribution for other Macs.
+Vaulty needs microphone access to capture speech and Accessibility access for the global shortcut and insertion. If macOS asks for Input Monitoring, grant it to the indicated host and reopen the app.
 
-Stop the terminal/tmux WhisperFlow instance before enabling Vaulty dictation so
-only one Fn listener owns recordings and paste. The application must have macOS
-microphone and Accessibility permissions. Keep the native permission prompts
-user-controlled; tests must not accept them automatically.
+## Engines and shortcut
 
-## Health and resource policy
+- **WhisperFlow · Local** uses Cohere Transcribe 2 (4-bit), the English model in the existing WhisperFlow setup. The model loads from the local cache when Vaulty's worker starts. Turning Vaulty dictation off releases that copy only.
+- **OpenAI API** offers GPT Transcribe and GPT-4o Mini Transcribe. Save a transcription API key in Settings. Vaulty stores it in macOS Keychain and sends the completed WAV to OpenAI when dictating in this mode. This uses a separate credential from Momentum.
+- Both modes use the audio and keyboard dependencies in the WhisperFlow Python environment on this Mac. See [runtime prerequisites](DictationAgent/README.md).
+- **Hold Fn** is the default for a new setup. Vaulty checks for a running standalone listener before taking Fn, including at relaunch. Disable dictation to change the engine or shortcut. Turning off **Hold Fn** opts into the floating button instead: hold and release, or click to start and click again to finish.
 
-The native controller owns one child, drains both output streams and retains at
-most 16 KiB of status framing. Only state/message JSON is accepted. No transcript
-history or growing diagnostic log is retained by the controller. The worker's
-heartbeat is every five seconds; the native health timer also runs every five
-seconds (with tolerance) and stops completely while dictation is off.
+## Transcription log and dictionary
 
-A missing heartbeat for 20 seconds or a stuck starting/transcribing operation for
-120 seconds triggers recovery. Recording is capped at 180 seconds. After wake,
-the controller gives the worker one heartbeat grace period; the Python listener
-also repairs disabled event taps and resets interrupted Fn holds. Recovery waits
-for the owned child to exit before launching another, retries after 2/4/8 seconds,
-and then displays Failed instead of looping forever. Stop cancels pending retries.
-A healthy minute replenishes the retry budget. A retained child that ignores
-termination is killed only after verifying that exact owned Process is still
-running; no unrelated PID/name/port is searched or killed.
+In **History**, search, select, copy, or delete the latest 500 saved transcripts, newest first. Turn off saving in Settings to pause future entries. Use **••• → Clear history** to remove saved Vaulty entries after confirmation.
 
-The monitor is lightweight, but a warm 1.7B model necessarily occupies memory.
-Off releases that allocation. Do not describe the loaded model as memory-free or
-claim measured full-app idle costs without profiling the installed app.
+**Import WhisperFlow history** appears in empty History or its **•••** menu when the local standalone journal exists. It reads the latest 500 final texts and timestamps, merges them into Vaulty's log, and skips entries already imported. This action is optional. The source database is opened read-only.
+
+Under **Dictionary**, enter a spoken name or phrase and the spelling or expansion you want. Vaulty applies personal replacements on the next transcription. History and dictionary files are in the user's Library/Application Support/Vaulty/Dictation folder. Vaulty does not keep an audio archive.
 
 ## Verification
 
-- `swift build --product vaulty-app`
-- `.build/debug/vaulty-app --dictation-self-test <isolated-scratch-directory>`
-- `python3 -m unittest scripts.test_dictation_agent -v`
-- Package into an inactive `VAULTY_DIST_DIR` before considering installation.
+Run the worker tests and the native self-test against an isolated directory.
 
-The native self-test uses isolated preferences and a fixture Python subprocess,
-not microphone input or real paste. It exercises readiness, duplicate suppression,
-verified Stop/Restart, stubborn-worker shutdown, missing-heartbeat recovery,
-cancelled retries and a bounded crash loop. These fixtures do not prove physical
-Fn, TCC permissions, accuracy or lid-close/wake behavior. Live handover needs a
-verified app install, stopping the exact old tmux worker, and a user Fn/speech test.
+~~~sh
+python3 -B -m unittest scripts.test_dictation_agent
+swift build --product vaulty-app
+.build/debug/vaulty-app --dictation-self-test "$(mktemp -d)"
+~~~
+
+The native fixture exercises the worker control pipe, level events, local persistence, paused history, read-only import, deduplication and recovery. The worker suite covers capture ownership, Fn/Esc, API response handling, dictionary replacements, focus changes and WAV cleanup.

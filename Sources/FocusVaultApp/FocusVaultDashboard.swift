@@ -60,7 +60,6 @@ struct FocusVaultDashboard: View {
                 model.refresh()
                 tracker.start()
                 toolsManager.caffeinate.restoreEnabledState()
-                toolsManager.dictation.restoreEnabledState()
             }
             hasAppeared = true
         }

@@ -29,6 +29,9 @@ struct VaultyWorkspaceView: View {
                     }
                     .buttonStyle(GlassButtonStyle(tint: destination == "momentum" ? Tideglass.seafoam : Tideglass.muted))
                     .accessibilityIdentifier("open-momentum")
+                    Button { destination = "speech" } label: { Label("Speech to Text", systemImage: "waveform") }
+                        .buttonStyle(GlassButtonStyle(tint: destination == "speech" ? Tideglass.seafoam : Tideglass.muted))
+                        .accessibilityIdentifier("speech-tab")
                     Spacer()
                     if destination == "momentum" {
                         Picker("Subscription", selection: Binding(get: { chat.selection.subscription }, set: chat.selectSubscription)) {
@@ -56,6 +59,8 @@ struct VaultyWorkspaceView: View {
                 Divider().overlay(Tideglass.muted.opacity(0.10))
                 if destination == "momentum" {
                     MomentumChatView(chat: chat)
+                } else if destination == "speech" {
+                    DictationControl(controller: toolsManager.dictation, library: toolsManager.dictation.library)
                 } else {
                     FocusVaultDashboard(startsServices: startsServices)
                 }
@@ -82,6 +87,8 @@ struct VaultyWorkspaceView: View {
             model.refresh()
             tracker.start()
             toolsManager.caffeinate.restoreEnabledState()
+            toolsManager.dictation.attachPanel()
+            toolsManager.dictation.restoreEnabledState()
             chat.start(focus: model)
             chat.phone.restore()
         }
