@@ -2,7 +2,11 @@ import Foundation
 import VaultyCore
 
 enum VaultyGuardConfiguration {
-    static let extensionID = "apgojdoelgpjfpmiohffnbkfcbjhjhob"
+    // Only the pinned unpacked build and the signed Chrome Web Store item.
+    private static let extensionIDs = [
+        "apgojdoelgpjfpmiohffnbkfcbjhjhob",
+        "okggojbahglmdnjbobloajijhoegfmop"
+    ]
 
     static func launchDaemonPropertyListData() throws -> Data {
         let propertyList: [String: Any] = [
@@ -47,7 +51,7 @@ enum VaultyGuardConfiguration {
             "description": "Read-only Vaulty YouTube lock status bridge",
             "path": YouTubeGuardPaths.nativeHostPath,
             "type": "stdio",
-            "allowed_origins": ["chrome-extension://\(extensionID)/"]
+            "allowed_origins": extensionIDs.map { "chrome-extension://\($0)/" }
         ]
         return try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
     }
@@ -83,7 +87,8 @@ enum VaultyGuardConfiguration {
         guard native?["name"] as? String == YouTubeGuardPaths.nativeHostName,
               native?["path"] as? String == YouTubeGuardPaths.nativeHostPath,
               (native?["allowed_origins"] as? [String]) == [
-                "chrome-extension://\(extensionID)/"
+                "chrome-extension://apgojdoelgpjfpmiohffnbkfcbjhjhob/",
+                "chrome-extension://okggojbahglmdnjbobloajijhoegfmop/"
               ] else {
             throw VaultyGuardInstallerError.commandFailed("The rendered native-messaging manifest is invalid.")
         }

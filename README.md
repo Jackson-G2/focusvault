@@ -14,7 +14,7 @@ Vaulty is a free, open-source macOS website blocker that helps you vault in, blo
   <img src="Brand/Vaulty-Mascot-Monochrome.svg" alt="Vaulty mascot, monochrome" width="76">
 </p>
 
-**Chrome extension** · [Download the ZIP](https://github.com/Jackson-G2/focusvault/releases/download/chrome-v0.14.0/vaulty-chrome-0.14.0.zip) · [Install and configure](BrowserExtension/README.md) · [Privacy](BrowserExtension/PRIVACY.md)
+**Chrome extension** · [Chrome Web Store](https://chromewebstore.google.com/detail/okggojbahglmdnjbobloajijhoegfmop) (available after approval) · [Download the ZIP](https://github.com/Jackson-G2/focusvault/releases/download/chrome-v0.14.0/vaulty-chrome-0.14.0.zip) · [Install and configure](BrowserExtension/README.md) · [Privacy](BrowserExtension/PRIVACY.md)
 
 **Meet Vaulty in 30 seconds.** It puts distracting sites in a vault while you work. Set a task, start the clock, and the vault locks. When the task is done, a quick unlock game opens the vault for a 45-minute break — no subscription, no account, no tracking.
 
@@ -263,14 +263,9 @@ The custom domain list is written into the same marked section, so `vaulty unblo
 
 ## Browser companion and timed YouTube sessions
 
-Use the bundled browser companion if you want an already-open YouTube tab to be replaced by Vaulty’s lock screen at the 45-minute deadline:
+Install Vaulty from the [Chrome Web Store](https://chromewebstore.google.com/detail/okggojbahglmdnjbobloajijhoegfmop) once the listing is approved. In the meantime, [load the GitHub ZIP](BrowserExtension/README.md#install-the-github-download). Use one copy per Chrome profile.
 
-1. Open the app and click `Show companion`, or open the `BrowserExtension` directory.
-2. In Chrome, Edge, or Brave, open `chrome://extensions`.
-3. Turn on Developer mode and choose Load unpacked.
-4. Select the bundled `BrowserExtension` directory.
-5. Keep the extension enabled. Its pinned development key gives it the stable ID required by native messaging.
-6. Complete Vaulty’s one-time guard setup from the app. Setup installs the read-only native-host manifests for Chrome, Edge, and Brave.
+For timed sessions, enable the extension and complete the YouTube guard setup in Vaulty for Mac. If you previously paired the unpacked version, update the Mac app before switching to the store build. The next approved YouTube unlock refreshes the helper and its list of allowed extension IDs.
 
 When paired, the extension enforces the root guard’s lock/lease state and never accepts an unlock command. Its popup can request `Lock now`, while `Unlock` returns to the native app to choose a task, win, then explicitly confirm `Unlock YouTube` with fresh administrator approval. YouTube Shorts remain blocked during a long-form YouTube lease.
 
